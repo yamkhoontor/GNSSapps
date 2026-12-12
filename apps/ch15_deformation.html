@@ -1,0 +1,457 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Congruence Test and Time Series – GNSSapps</title>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--fg:#1d2430;--muted:#5b6575;--line:#d9dee6;--grid:#e6e9ee;--acc:#1f4e79;--acc2:#b03a2e;--flag:#fde8e4;--ok:#2e7d32}
+@media (prefers-color-scheme:dark){:root{--bg:#14181f;--card:#1c222b;--fg:#e4e8ee;--muted:#9aa4b2;--line:#343c48;--grid:#2a313c;--acc:#7fb2e5;--acc2:#ef8a7a;--flag:#4a2622;--ok:#81c784}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{background:var(--acc);color:#fff;padding:14px 20px}
+@media (prefers-color-scheme:dark){header{background:#16365a}}
+header a{color:#fff;opacity:.85;text-decoration:none;font-size:13px}
+header .book{font-size:13px;opacity:.85}
+header h1{margin:4px 0 2px;font-size:22px;font-weight:650}
+header p{margin:0;font-size:14px;opacity:.92;max-width:900px}
+main{max-width:1180px;margin:0 auto;padding:16px}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+.tabs button{border:1px solid var(--line);background:var(--card);color:var(--fg);padding:7px 14px;border-radius:7px;cursor:pointer;font:inherit}
+.tabs button.on{background:var(--acc);color:#fff;border-color:var(--acc)}
+@media (prefers-color-scheme:dark){.tabs button.on{color:#14181f}}
+.grid{display:grid;grid-template-columns:330px 1fr;gap:16px;align-items:start}
+@media (max-width:860px){.grid{grid-template-columns:1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin-bottom:16px}
+.card h2{font-size:16px;margin:0 0 10px;color:var(--acc)}
+.card h3{font-size:14px;margin:14px 0 6px}
+label.f{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:6px 0;font-size:14px}
+label.f input,label.f select{width:120px;padding:4px 6px;border:1px solid var(--line);border-radius:5px;background:var(--bg);color:var(--fg);font:inherit;text-align:right}
+label.f select{text-align:left}
+.hint{font-size:12.5px;color:var(--muted);margin:2px 0 8px}
+.btns{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+.btns button{padding:7px 14px;border-radius:7px;border:1px solid var(--acc);background:var(--acc);color:#fff;cursor:pointer;font:inherit}
+.btns button.alt{background:transparent;color:var(--acc)}
+@media (prefers-color-scheme:dark){.btns button{color:#14181f}.btns button.alt{color:var(--acc)}}
+table{border-collapse:collapse;width:100%;font-size:13.5px;margin:4px 0 8px;font-variant-numeric:tabular-nums}
+th,td{padding:4px 7px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+th{color:var(--muted);font-weight:600}
+tr.flag td{background:var(--flag)}
+.scroll{overflow-x:auto}
+textarea{width:100%;font:12px/1.35 ui-monospace,Consolas,monospace;background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:6px;padding:6px}
+.res{font-size:14px}
+.big{font-size:20px;font-weight:650}
+.kv{display:grid;grid-template-columns:auto auto;gap:2px 14px;font-variant-numeric:tabular-nums}
+.kv div:nth-child(odd){color:var(--muted)}
+canvas{width:100%;height:300px;display:block}
+canvas.tall{height:380px}
+.ok{color:var(--ok);font-weight:600}.bad{color:var(--acc2);font-weight:600}
+.note{font-size:13px;color:var(--muted)}
+footer{max-width:1180px;margin:0 auto;padding:6px 16px 26px;font-size:12.5px;color:var(--muted)}
+input[type=checkbox]{width:auto}
+</style>
+</head>
+<body>
+<header>
+<a href="../index.html">← All apps</a> · <span class="book">GNSS for Practising Surveyors · Chapter 15</span>
+<h1>Congruence Test and Time Series</h1>
+<p>Two epochs of the vector network compared by the global congruence test, with moving points found one at a time and displacements given in the datum of the stable points; and a daily height series fitted with a velocity, seasonal terms and an offset, with the realism of its formal precision tested by simulation.</p>
+</header>
+<main id="app">
+
+<div class="tabs"><button data-pane="p1">Two-epoch congruence test</button><button data-pane="p2">Daily height series</button></div>
+<div id="p1" class="pane"><div class="grid"><div>
+<div class="card"><h2>Settings</h2>
+<label class="f">Scale the covariances by<input id="sc" value="2.8"></label>
+<label class="f">Test level α (%)<input id="al" value="5"></label>
+<h3>Move a point in epoch 2 (mm)</h3>
+<label class="f">Point<select id="mp"><option value="">(none)</option></select></label>
+<label class="f">East<input id="me" value="0"></label><label class="f">North<input id="mn" value="0"></label><label class="f">Up<input id="mu" value="0"></label>
+<div class="hint">In the book's second epoch P5 moved 12 mm east, 6 mm south and 20 mm down. Use the fields to add a movement of your own to any point.</div>
+<div class="btns"><button onclick="run1()">Test</button><button class="alt" onclick="reset1()">Book example</button></div></div>
+<div class="card"><h2>Displacements (95% circles)</h2><canvas id="cv1" class="tall"></canvas></div>
+</div><div>
+<div class="card"><h2>Global test and localisation</h2><div class="scroll" id="c1"></div></div>
+<div class="card"><h2>Displacements in the datum of the stable points</h2><div class="scroll" id="c2"></div></div>
+</div></div></div>
+<div id="p2" class="pane"><div class="grid"><div>
+<div class="card"><h2>Model</h2>
+<label class="f">Offset epoch (year)<input id="to" value="2022.45"></label>
+<label class="f">Seasonal terms<select id="se"><option value="1">annual + semi-annual</option><option value="0">none</option></select></label>
+<label class="f">Model the offset<select id="of"><option value="1">yes</option><option value="0">no</option></select></label>
+<label class="f">Use data up to (years from start)<input id="yr" value="6"></label>
+<h3>Simulation of noise alone</h3>
+<label class="f">White noise (mm)<input id="wn" value="2.5"></label>
+<label class="f">Flicker noise (mm)<input id="fn" value="2.0"></label>
+<label class="f">Number of series<input id="ns" value="300"></label>
+<label class="f">Random seed<input id="sd" value="6"></label>
+<div class="hint">The antenna was replaced at 2022.45 (station log). The series is simulated with −6.0 mm/yr, an annual term of 3 mm, a semi-annual term of 1 mm and a +5 mm offset.</div>
+<div class="btns"><button onclick="run2()">Fit</button><button class="alt" onclick="reset2()">Book example</button></div></div>
+</div><div>
+<div class="card"><h2>Fit</h2><div id="s1"></div></div>
+<div class="card"><h2>Daily heights and fitted model</h2><canvas id="cv2"></canvas></div>
+<div class="card"><h2>How realistic is the formal standard deviation?</h2><div id="s2"></div><canvas id="cv3"></canvas></div>
+</div></div></div>
+
+</main>
+<footer>All data in this app are simulated, and all coordinates, velocities and parameters are illustrative; they must not be used in survey work. The app is a teaching tool: verify any result independently before relying on it. Works offline once downloaded. © 2026 Yam Khoon Tor. All rights reserved.</footer>
+<script>
+/* GNSSapps common library: matrices, geodesy, statistics, random numbers, plots.
+   (c) 2026 Yam Khoon Tor. Companion apps of "GNSS for Practising Surveyors". */
+"use strict";
+const G = {};
+// ---------- matrices (arrays of rows) ----------
+G.zeros = (r, c) => Array.from({length: r}, () => new Array(c).fill(0));
+G.eye = n => { const A = G.zeros(n, n); for (let i = 0; i < n; i++) A[i][i] = 1; return A; };
+G.T = A => A[0].map((_, j) => A.map(r => r[j]));
+G.mul = (A, B) => {
+  const n = A.length, m = B[0].length, k = B.length, C = G.zeros(n, m);
+  for (let i = 0; i < n; i++) { const Ai = A[i], Ci = C[i];
+    for (let p = 0; p < k; p++) { const a = Ai[p]; if (a === 0) continue; const Bp = B[p];
+      for (let j = 0; j < m; j++) Ci[j] += a * Bp[j]; } }
+  return C;
+};
+G.mv = (A, x) => A.map(r => r.reduce((s, a, j) => s + a * x[j], 0));
+G.dot = (a, b) => a.reduce((s, v, i) => s + v * b[i], 0);
+G.add = (A, B) => A.map((r, i) => r.map((v, j) => v + B[i][j]));
+G.sub = (A, B) => A.map((r, i) => r.map((v, j) => v - B[i][j]));
+G.sc = (A, s) => A.map(r => r.map(v => v * s));
+G.vadd = (a, b) => a.map((v, i) => v + b[i]);
+G.vsub = (a, b) => a.map((v, i) => v - b[i]);
+G.vsc = (a, s) => a.map(v => v * s);
+G.norm = a => Math.sqrt(G.dot(a, a));
+G.diag = A => A.map((r, i) => r[i]);
+G.trace = A => A.reduce((s, r, i) => s + r[i], 0);
+G.copy = A => A.map(r => r.slice());
+G.inv = A0 => {
+  const n = A0.length, A = G.copy(A0), I = G.eye(n);
+  for (let c = 0; c < n; c++) {
+    let p = c; for (let r = c + 1; r < n; r++) if (Math.abs(A[r][c]) > Math.abs(A[p][c])) p = r;
+    if (Math.abs(A[p][c]) < 1e-300) throw new Error("singular matrix");
+    [A[c], A[p]] = [A[p], A[c]]; [I[c], I[p]] = [I[p], I[c]];
+    const d = A[c][c];
+    for (let j = 0; j < n; j++) { A[c][j] /= d; I[c][j] /= d; }
+    for (let r = 0; r < n; r++) if (r !== c) { const f = A[r][c]; if (f === 0) continue;
+      for (let j = 0; j < n; j++) { A[r][j] -= f * A[c][j]; I[r][j] -= f * I[c][j]; } }
+  }
+  return I;
+};
+G.solve = (A, b) => G.mv(G.inv(A), b);
+G.block = (A, r0, c0, nr, nc) => A.slice(r0, r0 + nr).map(r => r.slice(c0, c0 + nc));
+// symmetric eigen-decomposition by Jacobi rotations: {val, vec (columns)}
+G.symEig = A0 => {
+  const n = A0.length, A = G.copy(A0), V = G.eye(n);
+  for (let sweep = 0; sweep < 100; sweep++) {
+    let off = 0; for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) off += A[i][j] ** 2;
+    if (off < 1e-30 * (1 + G.trace(A.map(r => r.map(v => v * v))))) break;
+    for (let p = 0; p < n; p++) for (let q = p + 1; q < n; q++) {
+      if (Math.abs(A[p][q]) < 1e-300) continue;
+      const th = (A[q][q] - A[p][p]) / (2 * A[p][q]);
+      const t = Math.sign(th || 1) / (Math.abs(th) + Math.sqrt(th * th + 1));
+      const c = 1 / Math.sqrt(t * t + 1), s = t * c;
+      for (let k = 0; k < n; k++) { const akp = A[k][p], akq = A[k][q];
+        A[k][p] = c * akp - s * akq; A[k][q] = s * akp + c * akq; }
+      for (let k = 0; k < n; k++) { const apk = A[p][k], aqk = A[q][k];
+        A[p][k] = c * apk - s * aqk; A[q][k] = s * apk + c * aqk; }
+      for (let k = 0; k < n; k++) { const vkp = V[k][p], vkq = V[k][q];
+        V[k][p] = c * vkp - s * vkq; V[k][q] = s * vkp + c * vkq; }
+    }
+  }
+  const idx = [...Array(n).keys()].sort((a, b) => A[a][a] - A[b][b]);
+  return {val: idx.map(i => A[i][i]), vec: V.map(r => idx.map(i => r[i]))};
+};
+G.pinv = (A, rcond = 1e-10) => {   // pseudo-inverse of a symmetric matrix
+  const {val, vec} = G.symEig(A), mx = Math.max(...val.map(Math.abs)), n = A.length;
+  const R = G.zeros(n, n);
+  val.forEach((l, k) => { if (Math.abs(l) > rcond * mx)
+    for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) R[i][j] += vec[i][k] * vec[j][k] / l; });
+  return R;
+};
+// ---------- geodesy (WGS 84) ----------
+G.A = 6378137.0; G.F = 1 / 298.257223563; G.E2 = G.F * (2 - G.F);
+G.C = 299792458.0; G.RAD = Math.PI / 180;
+G.geodetic = (X, Y, Z) => {
+  const lon = Math.atan2(Y, X), p = Math.hypot(X, Y);
+  let lat = Math.atan2(Z, p * (1 - G.E2)), h = 0;
+  for (let i = 0; i < 6; i++) {
+    const N = G.A / Math.sqrt(1 - G.E2 * Math.sin(lat) ** 2);
+    h = p / Math.cos(lat) - N;
+    lat = Math.atan2(Z, p * (1 - G.E2 * N / (N + h)));
+  }
+  return [lat, lon, h];
+};
+G.toENU = (lat, lon) => {
+  const sp = Math.sin(lat), cp = Math.cos(lat), sl = Math.sin(lon), cl = Math.cos(lon);
+  return [[-sl, cl, 0], [-sp * cl, -sp * sl, cp], [cp * cl, cp * sl, sp]];
+};
+G.enuAt = X => G.toENU(...G.geodetic(...X).slice(0, 2));
+G.xyz = (latDeg, lonDeg, h = 0) => {
+  const la = latDeg * G.RAD, lo = lonDeg * G.RAD, N = G.A / Math.sqrt(1 - G.E2 * Math.sin(la) ** 2);
+  return [(N + h) * Math.cos(la) * Math.cos(lo), (N + h) * Math.cos(la) * Math.sin(lo), (N * (1 - G.E2) + h) * Math.sin(la)];
+};
+G.cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+// ---------- statistics ----------
+G.lgamma = x => { const c = [76.18009172947146, -86.50532032941677, 24.01409824083091,
+  -1.231739572450155, 0.1208650973866179e-2, -0.5395239384953e-5];
+  let y = x, t = x + 5.5; t -= (x + 0.5) * Math.log(t); let s = 1.000000000190015;
+  for (const ci of c) s += ci / ++y; return -t + Math.log(2.5066282746310005 * s / x); };
+G.gammaP = (a, x) => {           // regularised lower incomplete gamma
+  if (x <= 0) return 0;
+  if (x < a + 1) { let s = 1 / a, d = s, ap = a;
+    for (let n = 0; n < 500; n++) { d *= x / ++ap; s += d; if (Math.abs(d) < Math.abs(s) * 1e-15) break; }
+    return s * Math.exp(-x + a * Math.log(x) - G.lgamma(a)); }
+  let b = x + 1 - a, c = 1e300, d = 1 / b, h = d;
+  for (let i = 1; i < 500; i++) { const an = -i * (i - a); b += 2; d = an * d + b; if (Math.abs(d) < 1e-300) d = 1e-300;
+    c = b + an / c; if (Math.abs(c) < 1e-300) c = 1e-300; d = 1 / d; const del = d * c; h *= del; if (Math.abs(del - 1) < 1e-15) break; }
+  return 1 - Math.exp(-x + a * Math.log(x) - G.lgamma(a)) * h;
+};
+G.betaI = (a, b, x) => {         // regularised incomplete beta
+  if (x <= 0) return 0; if (x >= 1) return 1;
+  const bt = Math.exp(G.lgamma(a + b) - G.lgamma(a) - G.lgamma(b) + a * Math.log(x) + b * Math.log(1 - x));
+  const cf = (a, b, x) => { let c = 1, d = 1 - (a + b) * x / (a + 1); if (Math.abs(d) < 1e-300) d = 1e-300; d = 1 / d; let h = d;
+    for (let m = 1; m < 500; m++) { const m2 = 2 * m; let aa = m * (b - m) * x / ((a + m2 - 1) * (a + m2));
+      d = 1 + aa * d; if (Math.abs(d) < 1e-300) d = 1e-300; c = 1 + aa / c; if (Math.abs(c) < 1e-300) c = 1e-300; d = 1 / d; h *= d * c;
+      aa = -(a + m) * (a + b + m) * x / ((a + m2) * (a + m2 + 1));
+      d = 1 + aa * d; if (Math.abs(d) < 1e-300) d = 1e-300; c = 1 + aa / c; if (Math.abs(c) < 1e-300) c = 1e-300; d = 1 / d;
+      const del = d * c; h *= del; if (Math.abs(del - 1) < 1e-15) break; } return h; };
+  return x < (a + 1) / (a + b + 2) ? bt * cf(a, b, x) / a : 1 - bt * cf(b, a, 1 - x) / b;
+};
+G.bisect = (f, p, lo, hi) => { for (let i = 0; i < 200; i++) { const m = (lo + hi) / 2; if (f(m) < p) lo = m; else hi = m; } return (lo + hi) / 2; };
+G.normCdf = x => 0.5 * (1 + Math.sign(x) * G.gammaP(0.5, x * x / 2));
+G.normPpf = p => G.bisect(G.normCdf, p, -40, 40);
+G.chi2Cdf = (x, f) => G.gammaP(f / 2, x / 2);
+G.chi2Ppf = (p, f) => G.bisect(x => G.chi2Cdf(x, f), p, 0, 10 * f + 200);
+G.fCdf = (x, d1, d2) => G.betaI(d1 / 2, d2 / 2, d1 * x / (d1 * x + d2));
+G.fPpf = (p, d1, d2) => G.bisect(x => G.fCdf(x, d1, d2), p, 0, 1e4);
+G.mean = a => a.reduce((s, v) => s + v, 0) / a.length;
+G.std = (a, ddof = 0) => { const m = G.mean(a); return Math.sqrt(a.reduce((s, v) => s + (v - m) ** 2, 0) / (a.length - ddof)); };
+// ---------- seeded random numbers ----------
+G.rng = seed => { let s = seed >>> 0; const u = () => { s += 0x6D2B79F5; let t = s;
+    t = Math.imul(t ^ t >>> 15, t | 1); t ^= t + Math.imul(t ^ t >>> 7, t | 61); return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+  let spare = null;
+  const n = (m = 0, sd = 1) => { if (spare !== null) { const v = spare; spare = null; return m + sd * v; }
+    let a, b, r; do { a = 2 * u() - 1; b = 2 * u() - 1; r = a * a + b * b; } while (r >= 1 || r === 0);
+    const f = Math.sqrt(-2 * Math.log(r) / r); spare = b * f; return m + sd * a * f; };
+  return {u, n};
+};
+// ---------- FFT (radix 2, complex in place) ----------
+G.fft = (re, im, inverse = false) => {
+  const n = re.length;
+  for (let i = 1, j = 0; i < n; i++) { let bit = n >> 1; for (; j & bit; bit >>= 1) j ^= bit; j ^= bit;
+    if (i < j) { [re[i], re[j]] = [re[j], re[i]]; [im[i], im[j]] = [im[j], im[i]]; } }
+  for (let len = 2; len <= n; len <<= 1) { const ang = 2 * Math.PI / len * (inverse ? 1 : -1);
+    const wr = Math.cos(ang), wi = Math.sin(ang);
+    for (let i = 0; i < n; i += len) { let cr = 1, ci = 0;
+      for (let k = 0; k < len / 2; k++) { const a = i + k, b = a + len / 2;
+        const tr = re[b] * cr - im[b] * ci, ti = re[b] * ci + im[b] * cr;
+        re[b] = re[a] - tr; im[b] = im[a] - ti; re[a] += tr; im[a] += ti;
+        const nr = cr * wr - ci * wi; ci = cr * wi + ci * wr; cr = nr; } } }
+  if (inverse) for (let i = 0; i < n; i++) { re[i] /= n; im[i] /= n; }
+};
+// ---------- formatting ----------
+G.f = (x, d = 2, w = 0) => { let s = (x === null || x === undefined || !isFinite(x)) ? "–" : (Math.abs(x) < 0.5 * 10 ** -d ? 0 : x).toFixed(d);
+  if (s === "-0" || /^-0\.0*$/.test(s)) s = s.slice(1); return w ? s.padStart(w) : s; };
+G.sgn = (x, d = 1) => (x >= 0 ? "+" : "−") + Math.abs(x).toFixed(d);
+// ---------- user interface helpers (browser only) ----------
+G.$ = id => document.getElementById(id);
+G.num = id => { const v = parseFloat(G.$(id).value); return isFinite(v) ? v : NaN; };
+G.table = (head, rows, opts = {}) => {
+  const cls = opts.cls ? ` class="${opts.cls}"` : "";
+  let h = `<table${cls}><thead><tr>${head.map(c => `<th>${c}</th>`).join("")}</tr></thead><tbody>`;
+  for (const r of rows) h += `<tr${r.flag ? ' class="flag"' : ""}>${(r.cells || r).map(c => `<td>${c}</td>`).join("")}</tr>`;
+  return h + "</tbody></table>";
+};
+G.PAL = ["#1f4e79", "#b03a2e", "#2e7d32", "#c77700", "#6a1b9a", "#555555", "#00838f", "#ad1457"];
+G.plot = (canvas, cfg) => {
+  const dpr = window.devicePixelRatio || 1, W = canvas.clientWidth, H = canvas.clientHeight;
+  canvas.width = W * dpr; canvas.height = H * dpr;
+  const c = canvas.getContext("2d"); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W, H);
+  const L = 58, R = 14, T = cfg.title ? 26 : 12, B = 42, pw = W - L - R, ph = H - T - B;
+  let xs = [], ys = [];
+  for (const s of cfg.series) { s.x.forEach((v, i) => { if (isFinite(v) && isFinite(s.y[i])) { xs.push(v); ys.push(s.y[i]); } }); }
+  (cfg.hlines || []).forEach(h => ys.push(h.y)); (cfg.vlines || []).forEach(v => xs.push(v.x));
+  let [x0, x1] = cfg.xlim || [Math.min(...xs), Math.max(...xs)], [y0, y1] = cfg.ylim || [Math.min(...ys), Math.max(...ys)];
+  if (cfg.ylog) { y0 = Math.log10(y0); y1 = Math.log10(y1); }
+  if (x1 === x0) { x0 -= 1; x1 += 1; } if (y1 === y0) { y0 -= 1; y1 += 1; }
+  if (!cfg.ylim) { const py = (y1 - y0) * 0.06; y0 -= py; y1 += py; }
+  const X = v => L + (v - x0) / (x1 - x0) * pw, Y = v => T + ph - ((cfg.ylog ? Math.log10(v) : v) - y0) / (y1 - y0) * ph;
+  const css = getComputedStyle(document.body), fg = css.getPropertyValue("--fg") || "#222", grid = css.getPropertyValue("--grid") || "#ddd";
+  c.font = "12px system-ui, sans-serif"; c.strokeStyle = grid; c.fillStyle = fg; c.lineWidth = 1;
+  const ticks = (a, b, n) => { const step0 = (b - a) / n, mag = 10 ** Math.floor(Math.log10(step0)), r = step0 / mag;
+    const step = (r < 1.5 ? 1 : r < 3.5 ? 2 : r < 7.5 ? 5 : 10) * mag, out = [];
+    for (let v = Math.ceil(a / step) * step; v <= b + 1e-9 * step; v += step) out.push(+v.toPrecision(12)); return out; };
+  for (const t of ticks(x0, x1, Math.max(3, Math.floor(pw / 80)))) { c.beginPath(); c.moveTo(X(t), T); c.lineTo(X(t), T + ph); c.stroke();
+    c.textAlign = "center"; c.fillText(String(t), X(t), T + ph + 16); }
+  for (const t of ticks(y0, y1, Math.max(3, Math.floor(ph / 50)))) { const yy = T + ph - (t - y0) / (y1 - y0) * ph;
+    c.beginPath(); c.moveTo(L, yy); c.lineTo(L + pw, yy); c.stroke(); c.textAlign = "right";
+    c.fillText(cfg.ylog ? "1e" + t : String(t), L - 6, yy + 4); }
+  c.strokeStyle = fg; c.strokeRect(L, T, pw, ph);
+  c.textAlign = "center"; if (cfg.xlabel) c.fillText(cfg.xlabel, L + pw / 2, H - 8);
+  if (cfg.title) { c.font = "bold 13px system-ui, sans-serif"; c.fillText(cfg.title, L + pw / 2, 16); c.font = "12px system-ui, sans-serif"; }
+  if (cfg.ylabel) { c.save(); c.translate(14, T + ph / 2); c.rotate(-Math.PI / 2); c.fillText(cfg.ylabel, 0, 0); c.restore(); }
+  c.save(); c.beginPath(); c.rect(L, T, pw, ph); c.clip();
+  (cfg.bands || []).forEach(b => { c.fillStyle = b.color; c.globalAlpha = 0.12; c.fillRect(L, Y(b.hi), pw, Y(b.lo) - Y(b.hi)); c.globalAlpha = 1; });
+  (cfg.hlines || []).forEach(h => { c.strokeStyle = h.color || fg; c.setLineDash(h.dash || [5, 4]); c.beginPath(); c.moveTo(L, Y(h.y)); c.lineTo(L + pw, Y(h.y)); c.stroke(); c.setLineDash([]); });
+  (cfg.vlines || []).forEach(v => { c.strokeStyle = v.color || fg; c.setLineDash(v.dash || [5, 4]); c.beginPath(); c.moveTo(X(v.x), T); c.lineTo(X(v.x), T + ph); c.stroke(); c.setLineDash([]); });
+  cfg.series.forEach((s, k) => { const col = s.color || G.PAL[k % G.PAL.length]; c.strokeStyle = col; c.fillStyle = col; c.lineWidth = s.width || 1.6;
+    if (s.type === "bar") { const bw = pw / s.x.length * 0.6; s.x.forEach((v, i) => c.fillRect(X(v) - bw / 2, Y(Math.max(0, s.y[i])), bw, Math.abs(Y(s.y[i]) - Y(0)))); }
+    else if (s.type === "dot") { const r = s.r || 2; s.x.forEach((v, i) => { if (isFinite(s.y[i])) { c.beginPath(); c.arc(X(v), Y(s.y[i]), r, 0, 7); c.fill(); } }); }
+    else { if (s.dash) c.setLineDash(s.dash); c.beginPath(); let pen = false;
+      s.x.forEach((v, i) => { if (!isFinite(s.y[i])) { pen = false; return; } pen ? c.lineTo(X(v), Y(s.y[i])) : c.moveTo(X(v), Y(s.y[i])); pen = true; });
+      c.stroke(); c.setLineDash([]); if (s.marker) s.x.forEach((v, i) => { c.beginPath(); c.arc(X(v), Y(s.y[i]), 3, 0, 7); c.fill(); }); } });
+  c.restore();
+  const named = cfg.series.filter(s => s.name);
+  if (named.length) { let lx = L + 8, ly = T + 14; c.textAlign = "left";
+    named.forEach(s => { const k = cfg.series.indexOf(s), col = s.color || G.PAL[k % G.PAL.length];
+      c.fillStyle = col; c.fillRect(lx, ly - 8, 14, 4); c.fillStyle = fg; c.fillText(s.name, lx + 20, ly - 3); ly += 16; }); }
+  return {X, Y, ctx: c};
+};
+if (typeof module !== "undefined") module.exports = G;
+// tabs: buttons with data-pane="id"; panes have class "pane"
+G.tabs = () => { const bs = document.querySelectorAll(".tabs button");
+  bs.forEach(b => b.onclick = () => { bs.forEach(x => x.classList.toggle("on", x === b));
+    document.querySelectorAll(".pane").forEach(p => p.style.display = p.id === b.dataset.pane ? "" : "none");
+    window.dispatchEvent(new Event("resize")); });
+  if (bs.length) bs[0].click(); };
+G.skyplot = (canvas, sats) => {   // sats: [{name, az, el, used}]
+  const dpr = window.devicePixelRatio || 1, W = canvas.clientWidth, H = canvas.clientHeight;
+  canvas.width = W * dpr; canvas.height = H * dpr; const c = canvas.getContext("2d"); c.setTransform(dpr, 0, 0, dpr, 0, 0);
+  c.clearRect(0, 0, W, H); const css = getComputedStyle(document.body), fg = css.getPropertyValue("--fg"), grid = css.getPropertyValue("--grid");
+  const cx = W / 2, cy = H / 2, R = Math.min(W, H) / 2 - 22; c.strokeStyle = grid; c.fillStyle = fg; c.font = "12px system-ui"; c.textAlign = "center";
+  for (const e of [0, 30, 60]) { c.beginPath(); c.arc(cx, cy, R * (90 - e) / 90, 0, 7); c.stroke(); c.fillText(e + "°", cx + 4, cy - R * (90 - e) / 90 + 12); }
+  for (let a = 0; a < 360; a += 30) { const t = a * G.RAD; c.beginPath(); c.moveTo(cx, cy); c.lineTo(cx + R * Math.sin(t), cy - R * Math.cos(t)); c.stroke(); }
+  [["N", 0], ["E", 90], ["S", 180], ["W", 270]].forEach(([s, a]) => c.fillText(s, cx + (R + 12) * Math.sin(a * G.RAD), cy - (R + 12) * Math.cos(a * G.RAD) + 4));
+  for (const s of sats) { if (s.el < 0) continue; const r = R * (90 - s.el) / 90, t = s.az * G.RAD, x = cx + r * Math.sin(t), y = cy - r * Math.cos(t);
+    c.fillStyle = s.used ? G.PAL[0] : "#999"; c.beginPath(); c.arc(x, y, 6, 0, 7); c.fill(); c.fillStyle = fg; c.fillText(s.name, x, y - 9); }
+};
+// ---------- GNSS vector network adjustment ----------
+G.vec = rows => rows.map(r => ({session: r[0], from: r[1], to: r[2], d: r.slice(3, 6), C: [[r[6], r[7], r[8]], [r[7], r[9], r[10]], [r[8], r[10], r[11]]].map(x => x.map(v => v * 1e-6))}));
+G.adjust = (vectors, fixed, scale = 1) => {
+  const names = [...new Set(vectors.flatMap(v => [v.from, v.to]))].filter(n => !(n in fixed)).sort();
+  const col = {}; names.forEach((n, i) => col[n] = 3 * i);
+  const m = vectors.length, u = 3 * names.length, A = G.zeros(3 * m, u), l = new Array(3 * m).fill(0), P = G.zeros(3 * m, 3 * m);
+  vectors.forEach((v, k) => {
+    for (let i = 0; i < 3; i++) l[3 * k + i] = v.d[i];
+    for (const [end, sg] of [["to", 1], ["from", -1]]) {
+      if (v[end] in fixed) for (let i = 0; i < 3; i++) l[3 * k + i] -= sg * fixed[v[end]][i];
+      else for (let i = 0; i < 3; i++) A[3 * k + i][col[v[end]] + i] = sg;
+    }
+    const Wk = G.inv(G.sc(v.C, scale)); for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) P[3 * k + i][3 * k + j] = Wk[i][j];
+  });
+  const At = G.T(A), N = G.mul(G.mul(At, P), A), Qx = G.inv(N), x = G.mv(Qx, G.mv(At, G.mv(P, l)));
+  const res = G.vsub(G.mv(A, x), l), dof = 3 * m - u, coords = Object.assign({}, fixed);
+  names.forEach(n => coords[n] = x.slice(col[n], col[n] + 3));
+  const Pinv = G.zeros(3 * m, 3 * m); vectors.forEach((v, k) => { const Ck = G.sc(v.C, scale); for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) Pinv[3 * k + i][3 * k + j] = Ck[i][j]; });
+  const Qv = G.sub(Pinv, G.mul(G.mul(A, Qx), At));
+  return {coords, Qx, col, v: res, A, P, s0sq: G.dot(res, G.mv(P, res)) / dof, dof, Qv, names};
+};
+G.globalTest = (r, alpha = 0.05) => [r.s0sq, G.chi2Ppf(alpha / 2, r.dof) / r.dof, G.chi2Ppf(1 - alpha / 2, r.dof) / r.dof];
+
+const CTRL = {"REF1":[-1518792.788,6193018.0471,143420.8393],"REF2":[-1532340.4811,6189482.9511,152418.7654]};
+const VEC = [[1,"REF1","P1",-3864.0513,-1037.2706,4299.2251,9.237,-6.595,-1.636,34.661,0.267,7.642],[1,"P1","P2",-3696.4403,-881.528,-1499.7591,6.057,-4.513,-1.071,23.4,0.206,4.964],[1,"P1","P4",-661.1484,-242.6764,3799.2327,5.709,-4.281,-1.008,22.159,0.197,4.672],[2,"P2","P5",-3291.6595,-852.438,1799.5436,5.689,-4.274,-1.003,22.061,0.192,4.65],[2,"P5","P3",1948.8714,450.1918,2299.9594,4.524,-3.493,-0.796,17.872,0.166,3.673],[2,"P5","REF2",-2695.5489,-763.8791,4398.9312,8.007,-5.818,-1.417,30.244,0.254,6.591],[3,"REF1","P4",-4525.2064,-1279.957,8098.4455,17.396,-11.827,-3.095,63.006,0.439,14.538],[3,"P4","P3",-4378.0765,-1041.0904,-1199.4884,7.005,-5.142,-1.243,26.759,0.243,5.759],[3,"P3","REF2",-4644.4103,-1214.0898,2098.9626,8.047,-5.839,-1.427,30.403,0.264,6.628],[4,"P1","P2",-3696.4332,-881.5332,-1499.7617,6.057,-4.513,-1.071,23.4,0.206,4.964],[4,"P2","P3",-1342.7886,-402.2245,4099.4969,6.464,-4.791,-1.141,24.819,0.211,5.3],[4,"P3","P5",-1948.8769,-450.1836,-2299.9592,4.522,-3.489,-0.797,17.874,0.172,3.673]];
+const VEC2 = [[1,"REF1","P1",-3864.059,-1037.2559,4299.2128,9.237,-6.595,-1.636,34.661,0.267,7.642],[1,"P1","P2",-3696.4401,-881.5247,-1499.7583,6.057,-4.513,-1.071,23.4,0.206,4.964],[1,"P1","P4",-661.1439,-242.675,3799.2292,5.709,-4.281,-1.008,22.159,0.197,4.672],[2,"P2","P5",-3291.6597,-852.4513,1799.5341,5.689,-4.274,-1.003,22.061,0.192,4.65],[2,"P5","P3",1948.885,450.2154,2299.9695,4.524,-3.493,-0.796,17.872,0.166,3.673],[2,"P5","REF2",-2695.5342,-763.856,4398.9314,8.007,-5.818,-1.417,30.244,0.254,6.591],[3,"REF1","P4",-4525.2046,-1279.9678,8098.4415,17.396,-11.827,-3.095,63.006,0.439,14.538],[3,"P4","P3",-4378.0686,-1041.0666,-1199.4906,7.005,-5.142,-1.243,26.759,0.243,5.759],[3,"P3","REF2",-4644.4254,-1214.0683,2098.971,8.047,-5.839,-1.427,30.403,0.264,6.628],[4,"P1","P2",-3696.4322,-881.5421,-1499.7623,6.057,-4.513,-1.071,23.4,0.206,4.964],[4,"P2","P3",-1342.7881,-402.2134,4099.506,6.464,-4.791,-1.141,24.819,0.211,5.3],[4,"P3","P5",-1948.8776,-450.2155,-2299.9697,4.522,-3.489,-0.797,17.874,0.172,3.673]];
+const DAILY15 = [[2019.0027,-0.2],[2019.0055,-2.1],[2019.0082,0.5],[2019.011,-3.8],[2019.0137,-1.5],[2019.0164,-0.4],[2019.0192,-5.7],[2019.0219,0.7],[2019.0246,-0.1],[2019.0274,-1.2],[2019.0301,-1.6],[2019.0329,-0.8],[2019.0356,-0.5],[2019.0383,-3.2],[2019.0411,-3.8],[2019.0438,-3.8],[2019.0465,-2.8],[2019.0493,-2.9],[2019.052,2.2],[2019.0548,-3.7],[2019.0575,-0.0],[2019.0602,-3.5],[2019.063,-0.5],[2019.0657,-2.6],[2019.0684,-2.7],[2019.0712,0.1],[2019.0739,0.6],[2019.0767,-0.8],[2019.0794,-4.0],[2019.0849,-2.3],[2019.0876,-4.8],[2019.0903,-5.0],[2019.0931,1.7],[2019.0958,-0.9],[2019.0986,-0.4],[2019.1013,-1.9],[2019.104,-0.5],[2019.1068,-0.7],[2019.1095,-3.3],[2019.1123,2.6],[2019.115,-0.3],[2019.1177,-4.4],[2019.1232,-5.2],[2019.1259,-3.3],[2019.1287,-5.4],[2019.1314,-5.3],[2019.1342,1.6],[2019.1424,-3.1],[2019.1451,-3.8],[2019.1478,-5.4],[2019.1506,-1.7],[2019.1533,-4.9],[2019.1561,-0.9],[2019.1588,2.4],[2019.1615,1.4],[2019.1643,-6.2],[2019.167,-4.2],[2019.1697,-2.1],[2019.1725,-3.1],[2019.1752,-3.3],[2019.178,-4.1],[2019.1807,-6.0],[2019.1834,-4.2],[2019.1862,-5.6],[2019.1889,-8.5],[2019.1916,-10.0],[2019.1944,-9.1],[2019.1971,-0.1],[2019.1999,-4.7],[2019.2026,-6.7],[2019.2053,-5.1],[2019.2081,-6.8],[2019.2108,-3.5],[2019.2136,-2.3],[2019.2163,1.4],[2019.219,-1.1],[2019.2218,-1.8],[2019.2245,-4.0],[2019.2272,-0.0],[2019.23,-1.7],[2019.2327,-1.9],[2019.2355,-0.1],[2019.2382,-3.1],[2019.2409,-5.5],[2019.2437,-2.6],[2019.2464,-3.8],[2019.2491,0.8],[2019.2519,-5.6],[2019.2546,-4.6],[2019.2574,-4.8],[2019.2601,-8.9],[2019.2628,-6.6],[2019.2656,-3.0],[2019.2683,-7.0],[2019.2738,-1.7],[2019.2765,-7.8],[2019.2793,-5.7],[2019.282,-6.4],[2019.2847,-4.5],[2019.2875,-3.6],[2019.2902,-2.1],[2019.293,-2.5],[2019.2957,-1.6],[2019.2984,-0.3],[2019.3012,-4.2],[2019.3039,1.2],[2019.3066,-1.5],[2019.3094,-2.4],[2019.3121,-2.3],[2019.3149,-0.8],[2019.3176,-2.9],[2019.3203,-2.5],[2019.3231,2.9],[2019.3258,-2.5],[2019.3285,-0.7],[2019.3313,0.1],[2019.334,-3.1],[2019.3368,1.9],[2019.3422,0.6],[2019.345,-5.9],[2019.3477,1.0],[2019.3504,4.9],[2019.3532,4.2],[2019.3559,-1.2],[2019.3587,-0.0],[2019.3614,-3.0],[2019.3669,-1.7],[2019.3696,-2.7],[2019.3723,-1.6],[2019.3751,3.7],[2019.3778,-0.0],[2019.3806,1.3],[2019.3833,0.6],[2019.386,-1.9],[2019.3915,-1.0],[2019.3943,-1.5],[2019.397,0.8],[2019.3997,3.2],[2019.4025,-2.2],[2019.4052,4.3],[2019.4079,-1.8],[2019.4107,-4.2],[2019.4134,-0.5],[2019.4162,0.5],[2019.4189,0.5],[2019.4216,-4.8],[2019.4271,0.5],[2019.4298,3.9],[2019.4326,-0.8],[2019.4353,1.5],[2019.4408,-0.7],[2019.4435,4.3],[2019.4463,1.5],[2019.449,-2.4],[2019.4517,-1.5],[2019.4545,0.8],[2019.4572,3.9],[2019.4627,-0.6],[2019.4654,1.4],[2019.4682,1.0],[2019.4709,-1.6],[2019.4736,1.8],[2019.4764,-1.3],[2019.4791,2.1],[2019.4819,1.8],[2019.4846,-0.5],[2019.4873,1.8],[2019.4901,3.1],[2019.4928,3.8],[2019.4956,1.2],[2019.4983,2.6],[2019.501,3.1],[2019.5038,2.2],[2019.5065,-0.1],[2019.5092,0.8],[2019.5147,4.1],[2019.5175,-2.4],[2019.5202,-3.9],[2019.5257,1.1],[2019.5284,2.4],[2019.5311,0.3],[2019.5339,7.2],[2019.5366,2.8],[2019.5394,-1.7],[2019.5421,2.7],[2019.5448,0.6],[2019.5476,9.5],[2019.5503,1.9],[2019.553,1.9],[2019.5558,0.6],[2019.5585,4.4],[2019.5613,8.0],[2019.564,3.5],[2019.5667,7.5],[2019.5695,1.3],[2019.5722,3.7],[2019.5749,-0.9],[2019.5777,1.2],[2019.5804,4.9],[2019.5832,4.0],[2019.5859,2.2],[2019.5886,0.4],[2019.5914,1.9],[2019.5941,8.4],[2019.5969,0.6],[2019.5996,-0.4],[2019.6023,7.1],[2019.6051,0.6],[2019.6078,-1.0],[2019.6105,4.9],[2019.6133,6.1],[2019.616,2.4],[2019.6188,2.4],[2019.6215,3.8],[2019.6242,1.4],[2019.627,-0.8],[2019.6297,5.0],[2019.6324,1.0],[2019.6379,-5.7],[2019.6407,5.2],[2019.6434,2.2],[2019.6461,5.1],[2019.6489,4.0],[2019.6516,-2.7],[2019.6543,4.0],[2019.6571,1.0],[2019.6598,3.0],[2019.6626,3.7],[2019.6653,6.3],[2019.668,4.1],[2019.6708,2.9],[2019.6735,5.9],[2019.6762,8.5],[2019.679,6.2],[2019.6817,8.3],[2019.6845,3.6],[2019.6872,2.9],[2019.6899,8.1],[2019.6927,2.1],[2019.6954,4.0],[2019.6982,3.3],[2019.7009,-1.7],[2019.7036,2.6],[2019.7064,6.6],[2019.7091,2.0],[2019.7118,2.5],[2019.7146,-2.2],[2019.7173,-1.3],[2019.7201,-4.1],[2019.7228,-1.5],[2019.7255,-7.5],[2019.7283,1.9],[2019.7337,-1.3],[2019.7365,-1.1],[2019.7392,-3.6],[2019.742,-2.7],[2019.7447,-0.8],[2019.7474,-0.4],[2019.7502,-2.6],[2019.7529,-6.0],[2019.7556,-5.9],[2019.7584,0.7],[2019.7611,-5.3],[2019.7639,-3.6],[2019.7666,-4.4],[2019.7693,-0.1],[2019.7721,5.1],[2019.7748,-2.8],[2019.7775,3.8],[2019.7803,-4.4],[2019.783,-3.8],[2019.7858,-0.2],[2019.7885,-0.7],[2019.7912,2.2],[2019.794,2.3],[2019.7967,1.9],[2019.7995,-2.9],[2019.8022,-6.3],[2019.8049,-0.3],[2019.8077,-6.4],[2019.8104,-0.5],[2019.8131,-1.3],[2019.8159,-3.7],[2019.8186,-5.9],[2019.8214,-4.0],[2019.8241,-6.4],[2019.8268,-5.2],[2019.8296,-2.1],[2019.835,-0.4],[2019.8405,-9.8],[2019.8433,-7.4],[2019.846,2.5],[2019.8487,-2.0],[2019.8515,-5.8],[2019.8542,-5.0],[2019.8569,-8.7],[2019.8597,-6.1],[2019.8624,-6.6],[2019.8652,-7.6],[2019.8679,-6.6],[2019.8706,-0.9],[2019.8734,-5.6],[2019.8761,-3.0],[2019.8789,-7.9],[2019.8816,-6.6],[2019.8843,-8.0],[2019.8871,-3.3],[2019.8898,-8.3],[2019.8925,-5.5],[2019.8953,-10.3],[2019.898,-8.5],[2019.9008,-8.4],[2019.9035,-9.3],[2019.9062,-8.8],[2019.909,-8.2],[2019.9117,-5.2],[2019.9144,-8.7],[2019.9172,-2.9],[2019.9199,-2.3],[2019.9227,-5.6],[2019.9254,-12.4],[2019.9281,-11.8],[2019.9309,-7.3],[2019.9336,-1.8],[2019.9363,-9.0],[2019.9391,-7.3],[2019.9418,-11.8],[2019.9446,-10.0],[2019.9473,-11.3],[2019.95,-7.2],[2019.9528,-10.8],[2019.9555,-6.6],[2019.9582,-15.4],[2019.961,-12.6],[2019.9637,-9.3],[2019.9665,-8.5],[2019.9692,-9.6],[2019.9747,-9.1],[2019.9774,-4.5],[2019.9802,-4.0],[2019.9829,-7.9],[2019.9856,-10.3],[2019.9884,-8.8],[2019.9911,-4.3],[2019.9938,-6.9],[2019.9966,-6.2],[2019.9993,-6.9],[2020.0021,-6.5],[2020.0048,-4.8],[2020.0075,-9.3],[2020.0103,-4.8],[2020.013,0.9],[2020.0157,-5.8],[2020.0185,-8.0],[2020.0212,-15.1],[2020.024,-8.2],[2020.0267,-8.8],[2020.0294,-7.2],[2020.0322,-12.9],[2020.0349,-13.7],[2020.0376,-7.3],[2020.0404,-3.6],[2020.0431,-8.6],[2020.0459,-6.2],[2020.0486,-4.0],[2020.0513,-7.1],[2020.0541,-7.5],[2020.0568,-5.2],[2020.0595,-6.3],[2020.0623,-5.6],[2020.065,-11.8],[2020.0678,-8.8],[2020.0705,-4.1],[2020.0732,-8.8],[2020.076,-9.3],[2020.0787,-7.5],[2020.0815,-10.2],[2020.0842,-7.7],[2020.0869,-7.3],[2020.0897,-8.8],[2020.0924,-11.3],[2020.0951,-10.9],[2020.0979,-10.1],[2020.1006,-6.2],[2020.1034,-9.0],[2020.1061,-7.6],[2020.1088,-10.8],[2020.1116,-11.8],[2020.1143,-7.6],[2020.117,-6.1],[2020.1198,-7.2],[2020.1225,-6.4],[2020.1253,-7.3],[2020.128,-7.5],[2020.1307,-8.1],[2020.1335,-5.4],[2020.1362,-6.2],[2020.1389,-4.9],[2020.1417,-4.1],[2020.1444,-11.4],[2020.1472,-9.8],[2020.1499,-7.9],[2020.1526,-10.5],[2020.1554,-3.3],[2020.1581,-7.5],[2020.1608,-3.7],[2020.1636,-5.2],[2020.1663,-1.0],[2020.1691,-1.7],[2020.1718,-5.2],[2020.1745,-5.9],[2020.1773,-6.2],[2020.18,-6.0],[2020.1828,0.1],[2020.1855,-6.0],[2020.1882,-9.6],[2020.191,-1.4],[2020.1937,-6.4],[2020.1964,-8.0],[2020.1992,-8.7],[2020.2019,-6.9],[2020.2047,-9.3],[2020.2074,-9.4],[2020.2101,-12.5],[2020.2129,-9.3],[2020.2156,-11.9],[2020.2183,-5.5],[2020.2211,-6.4],[2020.2238,-9.6],[2020.2266,-7.9],[2020.2293,-8.4],[2020.2348,-6.6],[2020.2375,-10.9],[2020.2402,-13.1],[2020.243,-7.0],[2020.2457,-8.9],[2020.2485,-9.3],[2020.2512,-7.2],[2020.2539,-6.6],[2020.2567,-5.3],[2020.2594,-3.0],[2020.2621,-8.0],[2020.2649,-11.1],[2020.2676,-7.6],[2020.2704,-2.5],[2020.2731,-7.2],[2020.2758,-9.6],[2020.2786,-6.5],[2020.2813,-9.1],[2020.2841,-10.0],[2020.2868,-5.4],[2020.2895,-7.1],[2020.2923,-7.3],[2020.295,-6.6],[2020.2977,-5.5],[2020.4127,-9.9],[2020.4155,-11.7],[2020.4182,-11.5],[2020.4209,-11.2],[2020.4237,-8.2],[2020.4264,-11.7],[2020.4292,-8.6],[2020.4319,-6.9],[2020.4346,-8.8],[2020.4374,-8.8],[2020.4401,-8.9],[2020.4428,-14.9],[2020.4456,-7.3],[2020.4483,-9.7],[2020.4511,-13.8],[2020.4565,-11.0],[2020.4593,-6.6],[2020.462,-7.0],[2020.4648,-7.2],[2020.4675,-10.3],[2020.4702,-6.5],[2020.473,-2.2],[2020.4757,-11.6],[2020.4784,-8.0],[2020.4812,-9.3],[2020.4839,-6.3],[2020.4867,-4.3],[2020.4894,-6.5],[2020.4921,-1.0],[2020.4949,-5.6],[2020.4976,-11.7],[2020.5003,-4.2],[2020.5031,-4.7],[2020.5058,-3.7],[2020.5086,-11.2],[2020.5113,-1.9],[2020.514,-1.8],[2020.5168,-9.0],[2020.5195,-6.0],[2020.5222,-7.7],[2020.525,-8.6],[2020.5277,-11.4],[2020.5305,-9.3],[2020.5332,-5.8],[2020.5359,-2.8],[2020.5387,-6.7],[2020.5414,-10.8],[2020.5441,-9.4],[2020.5469,-9.3],[2020.5496,-5.5],[2020.5524,-10.8],[2020.5551,-3.3],[2020.5578,-3.0],[2020.5606,-2.2],[2020.5633,-0.7],[2020.5661,-7.6],[2020.5688,-6.8],[2020.5715,-5.0],[2020.5743,-6.0],[2020.577,-7.0],[2020.5797,-10.6],[2020.5825,-3.7],[2020.5852,-1.6],[2020.588,-10.3],[2020.5907,-7.2],[2020.5934,-8.0],[2020.5989,-11.0],[2020.6016,-3.9],[2020.6071,-4.9],[2020.6099,-5.2],[2020.6126,-5.7],[2020.6153,-3.4],[2020.6181,-3.5],[2020.6208,2.1],[2020.6235,-4.2],[2020.6263,-8.1],[2020.629,-3.5],[2020.6318,-1.6],[2020.6345,-4.8],[2020.6372,0.7],[2020.64,-4.5],[2020.6427,-3.6],[2020.6454,-10.2],[2020.6482,-2.4],[2020.6509,-5.3],[2020.6537,-8.5],[2020.6564,-5.5],[2020.6591,-7.2],[2020.6619,-7.6],[2020.6646,-4.5],[2020.6674,-5.3],[2020.6701,-0.5],[2020.6728,-6.1],[2020.6756,-7.1],[2020.6783,-2.3],[2020.681,1.0],[2020.6838,-2.0],[2020.6865,-3.3],[2020.6893,-4.2],[2020.692,-5.1],[2020.6947,-12.8],[2020.6975,-9.3],[2020.7002,-8.2],[2020.7029,-5.5],[2020.7057,-1.6],[2020.7084,-5.4],[2020.7112,-9.4],[2020.7139,-11.0],[2020.7166,-1.9],[2020.7194,-2.7],[2020.7221,-8.0],[2020.7248,-7.3],[2020.7276,-5.4],[2020.7303,-8.0],[2020.7331,-8.8],[2020.7358,-9.9],[2020.7385,-7.2],[2020.7413,-1.2],[2020.744,-6.4],[2020.7467,-13.2],[2020.7495,-9.4],[2020.7522,-6.7],[2020.755,-7.2],[2020.7577,-7.8],[2020.7604,-11.6],[2020.7632,-11.2],[2020.7659,-10.8],[2020.7687,-3.9],[2020.7714,-5.6],[2020.7741,-4.4],[2020.7769,-2.6],[2020.7796,-4.8],[2020.7823,-7.4],[2020.7851,-10.2],[2020.7878,-4.5],[2020.7906,-5.3],[2020.7933,-12.4],[2020.796,-13.9],[2020.7988,-10.1],[2020.8015,-10.2],[2020.8042,-12.4],[2020.807,-10.2],[2020.8097,-8.2],[2020.8125,-5.0],[2020.8152,-8.5],[2020.8179,-9.9],[2020.8207,-5.3],[2020.8234,-15.0],[2020.8261,-8.6],[2020.8289,-13.1],[2020.8344,-9.9],[2020.8371,-9.3],[2020.8398,-11.9],[2020.8426,-11.7],[2020.8453,-10.4],[2020.848,-10.3],[2020.8508,-13.3],[2020.8535,-9.7],[2020.8563,-14.9],[2020.859,-12.0],[2020.8617,-12.3],[2020.8645,-14.8],[2020.8672,-11.9],[2020.87,-13.1],[2020.8727,-14.6],[2020.8754,-12.8],[2020.8809,-18.3],[2020.8836,-18.3],[2020.8864,-14.3],[2020.8891,-8.0],[2020.8919,-14.3],[2020.8946,-7.7],[2020.9001,-17.8],[2020.9028,-12.4],[2020.9055,-14.9],[2020.9083,-12.9],[2020.911,-16.1],[2020.9138,-13.8],[2020.9165,-16.5],[2020.9192,-16.1],[2020.922,-18.2],[2020.9247,-17.7],[2020.9274,-14.9],[2020.9302,-18.2],[2020.9329,-14.1],[2020.9357,-12.8],[2020.9384,-19.4],[2020.9411,-16.6],[2020.9439,-22.5],[2020.9466,-15.2],[2020.9493,-17.6],[2020.9521,-21.3],[2020.9548,-15.2],[2020.9576,-14.6],[2020.9603,-18.1],[2020.963,-19.4],[2020.9685,-18.2],[2020.9713,-22.1],[2020.974,-19.7],[2020.9767,-19.7],[2020.9795,-15.8],[2020.9822,-21.1],[2020.9849,-23.0],[2020.9877,-20.4],[2020.9904,-16.5],[2020.9932,-20.7],[2020.9959,-17.2],[2020.9986,-19.0],[2021.0014,-18.3],[2021.0041,-17.5],[2021.0068,-18.3],[2021.0096,-18.8],[2021.0123,-21.0],[2021.0151,-21.2],[2021.0178,-23.1],[2021.0233,-16.0],[2021.026,-21.3],[2021.0287,-16.9],[2021.0315,-19.5],[2021.0342,-20.0],[2021.0397,-20.6],[2021.0424,-18.7],[2021.0479,-16.9],[2021.0507,-16.9],[2021.0561,-21.6],[2021.0589,-23.2],[2021.0616,-16.4],[2021.0643,-16.7],[2021.0671,-17.2],[2021.0698,-17.4],[2021.0726,-22.5],[2021.0753,-19.5],[2021.078,-20.0],[2021.0808,-20.6],[2021.0835,-19.3],[2021.0862,-16.3],[2021.089,-17.3],[2021.0917,-15.9],[2021.0945,-17.7],[2021.0972,-19.5],[2021.0999,-13.8],[2021.1027,-15.2],[2021.1081,-18.5],[2021.1109,-13.0],[2021.1136,-18.5],[2021.1164,-15.9],[2021.1191,-16.7],[2021.1218,-15.2],[2021.1246,-16.4],[2021.1273,-19.1],[2021.13,-17.6],[2021.1328,-18.8],[2021.1355,-16.8],[2021.1383,-15.6],[2021.141,-8.7],[2021.1437,-14.5],[2021.1465,-12.6],[2021.1492,-12.1],[2021.1547,-13.1],[2021.1574,-14.8],[2021.1602,-14.5],[2021.1629,-13.0],[2021.1656,-15.8],[2021.1684,-13.2],[2021.1711,-10.8],[2021.1739,-15.3],[2021.1766,-12.1],[2021.1793,-16.6],[2021.1821,-19.1],[2021.1903,-15.8],[2021.193,-18.1],[2021.1958,-17.5],[2021.1985,-13.0],[2021.2012,-17.2],[2021.204,-14.7],[2021.2067,-13.3],[2021.2094,-19.1],[2021.2149,-15.1],[2021.2177,-15.0],[2021.2204,-19.8],[2021.2231,-14.1],[2021.2259,-15.6],[2021.2286,-15.1],[2021.2313,-15.4],[2021.2341,-15.2],[2021.2368,-13.7],[2021.2423,-18.2],[2021.245,-17.4],[2021.2478,-14.2],[2021.2505,-10.9],[2021.2533,-18.6],[2021.256,-11.9],[2021.2587,-16.4],[2021.2615,-18.5],[2021.2642,-15.9],[2021.2669,-18.7],[2021.2697,-18.2],[2021.2724,-15.2],[2021.2752,-16.3],[2021.2779,-12.5],[2021.2806,-19.8],[2021.2834,-18.4],[2021.2861,-19.0],[2021.2888,-14.5],[2021.2916,-13.7],[2021.2943,-15.7],[2021.2971,-16.0],[2021.2998,-17.4],[2021.3025,-20.4],[2021.3053,-17.3],[2021.308,-17.0],[2021.3107,-20.5],[2021.319,-16.5],[2021.3217,-19.9],[2021.3244,-23.7],[2021.3299,-22.3],[2021.3326,-14.8],[2021.3354,-17.8],[2021.3381,-15.7],[2021.3409,-17.5],[2021.3436,-12.7],[2021.3463,-12.6],[2021.3491,-13.9],[2021.3546,-10.5],[2021.3573,-13.4],[2021.36,-9.0],[2021.3628,-15.1],[2021.3655,-14.4],[2021.3682,-12.0],[2021.371,-16.7],[2021.3737,-14.9],[2021.3765,-17.0],[2021.3792,-16.1],[2021.3819,-19.1],[2021.3847,-16.4],[2021.3874,-16.0],[2021.3901,-14.0],[2021.3929,-17.0],[2021.3956,-12.3],[2021.3984,-14.6],[2021.4011,-20.0],[2021.4038,-10.4],[2021.4066,-13.0],[2021.4093,-12.3],[2021.412,-14.5],[2021.4148,-18.6],[2021.4175,-16.7],[2021.4203,-17.3],[2021.423,-12.4],[2021.4257,-11.7],[2021.4285,-10.3],[2021.4312,-13.7],[2021.4339,-21.9],[2021.4367,-17.1],[2021.4394,-17.0],[2021.4422,-22.3],[2021.4449,-16.3],[2021.4476,-16.9],[2021.4504,-12.5],[2021.4531,-14.9],[2021.4559,-12.5],[2021.4586,-16.4],[2021.4613,-18.6],[2021.4641,-12.8],[2021.4668,-15.8],[2021.4695,-15.1],[2021.4723,-20.7],[2021.475,-16.0],[2021.4778,-18.7],[2021.4805,-11.1],[2021.4832,-9.0],[2021.486,-13.7],[2021.4887,-16.1],[2021.4914,-16.1],[2021.4942,-12.5],[2021.4969,-18.5],[2021.4997,-15.7],[2021.5024,-14.7],[2021.5051,-11.4],[2021.5079,-18.8],[2021.5106,-19.1],[2021.5133,-19.4],[2021.5161,-17.6],[2021.5188,-11.4],[2021.5216,-17.2],[2021.5243,-10.0],[2021.527,-15.8],[2021.5298,-14.5],[2021.5325,-15.0],[2021.5352,-13.6],[2021.538,-15.0],[2021.5407,-12.6],[2021.5435,-12.5],[2021.5462,-14.4],[2021.5517,-11.2],[2021.5544,-15.2],[2021.5572,-13.7],[2021.5599,-12.7],[2021.5626,-11.6],[2021.5654,-14.0],[2021.5681,-16.7],[2021.5708,-12.7],[2021.5736,-13.8],[2021.5818,-13.7],[2021.5845,-8.0],[2021.5873,-11.4],[2021.59,-13.0],[2021.5927,-15.1],[2021.5982,-14.6],[2021.601,-14.8],[2021.6037,-12.9],[2021.6064,-19.2],[2021.6092,-17.2],[2021.6119,-16.1],[2021.6146,-11.5],[2021.6174,-14.3],[2021.6201,-17.1],[2021.6229,-11.0],[2021.6256,-19.1],[2021.6283,-14.2],[2021.6311,-12.1],[2021.6338,-16.9],[2021.6366,-11.5],[2021.6393,-12.6],[2021.642,-12.8],[2021.6448,-12.2],[2021.6475,-9.6],[2021.6502,-8.7],[2021.653,-14.0],[2021.6557,-13.7],[2021.6585,-17.4],[2021.6612,-15.5],[2021.6639,-16.6],[2021.6667,-14.9],[2021.6694,-13.7],[2021.6721,-14.1],[2021.6749,-14.3],[2021.6804,-12.9],[2021.6831,-12.5],[2021.6858,-7.3],[2021.6886,-10.5],[2021.6913,-7.0],[2021.694,-11.8],[2021.6968,-11.5],[2021.6995,-8.2],[2021.705,-12.0],[2021.7077,-8.8],[2021.7132,-13.7],[2021.7159,-13.6],[2021.7187,-3.9],[2021.7214,-6.5],[2021.7242,-14.7],[2021.7269,-14.4],[2021.7296,-13.8],[2021.7324,-14.9],[2021.7351,-12.8],[2021.7379,-11.9],[2021.7433,-16.7],[2021.7461,-13.6],[2021.7488,-12.7],[2021.7515,-11.8],[2021.7543,-15.9],[2021.757,-14.4],[2021.7598,-14.0],[2021.7625,-18.1],[2021.7652,-18.5],[2021.768,-16.1],[2021.7707,-14.5],[2021.7734,-12.8],[2021.7762,-11.1],[2021.7789,-13.6],[2021.7817,-13.0],[2021.7844,-8.8],[2021.7871,-10.9],[2021.7899,-16.0],[2021.7926,-16.4],[2021.7953,-18.2],[2021.7981,-12.1],[2021.8008,-14.1],[2021.8036,-15.3],[2021.8063,-16.2],[2021.809,-13.1],[2021.8118,-17.1],[2021.8145,-15.1],[2021.8172,-14.0],[2021.82,-14.2],[2021.8227,-14.0],[2021.8255,-16.7],[2021.8282,-16.4],[2021.8309,-14.9],[2021.8337,-11.6],[2021.8364,-16.1],[2021.8392,-14.2],[2021.8419,-13.5],[2021.8446,-21.3],[2021.8474,-10.8],[2021.8501,-13.7],[2021.8528,-14.0],[2021.8556,-21.5],[2021.8583,-17.4],[2021.8611,-13.3],[2021.8638,-16.7],[2021.8693,-16.8],[2021.872,-16.2],[2021.8747,-15.3],[2021.8775,-19.5],[2021.8802,-19.9],[2021.883,-18.0],[2021.8857,-19.8],[2021.8884,-22.8],[2021.8912,-20.1],[2021.8939,-19.8],[2021.8994,-24.7],[2021.9021,-22.1],[2021.9049,-25.7],[2021.9076,-22.9],[2021.9103,-14.8],[2021.9131,-19.4],[2021.9158,-17.6],[2021.9185,-18.0],[2021.9213,-24.3],[2021.9268,-23.9],[2021.9295,-16.2],[2021.9322,-23.5],[2021.935,-23.0],[2021.9377,-20.9],[2021.9405,-23.4],[2021.9432,-27.5],[2021.9459,-21.3],[2021.9487,-20.8],[2021.9541,-18.2],[2021.9569,-19.5],[2021.9596,-25.5],[2021.9624,-22.7],[2021.9651,-24.8],[2021.9678,-19.3],[2021.9706,-23.0],[2021.9733,-28.7],[2021.976,-27.6],[2021.9788,-25.6],[2021.9815,-21.6],[2021.9843,-24.5],[2021.987,-24.2],[2021.9897,-25.6],[2021.9925,-27.6],[2021.9952,-22.0],[2021.9979,-27.5],[2022.0007,-27.2],[2022.0034,-26.4],[2022.0062,-27.4],[2022.0089,-25.4],[2022.0116,-25.3],[2022.0144,-26.4],[2022.0171,-22.1],[2022.0198,-17.8],[2022.0226,-21.2],[2022.0253,-19.3],[2022.0281,-23.6],[2022.0308,-22.1],[2022.0335,-25.3],[2022.0363,-26.2],[2022.039,-25.0],[2022.0418,-21.8],[2022.0445,-21.2],[2022.0472,-26.5],[2022.05,-25.8],[2022.0527,-21.6],[2022.0554,-22.1],[2022.0582,-21.9],[2022.0609,-26.1],[2022.0637,-22.2],[2022.0664,-30.0],[2022.0691,-21.1],[2022.0719,-20.9],[2022.0746,-27.1],[2022.0801,-27.0],[2022.0828,-26.0],[2022.0856,-24.3],[2022.0883,-23.8],[2022.091,-23.0],[2022.0938,-20.7],[2022.0965,-24.2],[2022.0992,-20.1],[2022.102,-21.6],[2022.1047,-26.9],[2022.1075,-25.0],[2022.1102,-19.7],[2022.1129,-20.2],[2022.1157,-21.7],[2022.1184,-24.7],[2022.1211,-26.5],[2022.1239,-29.0],[2022.1266,-24.2],[2022.1294,-25.2],[2022.1321,-22.7],[2022.1348,-22.5],[2022.1403,-21.1],[2022.1431,-21.8],[2022.1458,-25.4],[2022.1485,-17.6],[2022.1513,-22.7],[2022.1567,-23.1],[2022.1595,-24.2],[2022.1622,-19.8],[2022.165,-20.9],[2022.1677,-28.4],[2022.1704,-21.3],[2022.1732,-22.1],[2022.1759,-20.8],[2022.1786,-23.3],[2022.1814,-21.3],[2022.1841,-22.0],[2022.1869,-19.5],[2022.1896,-21.2],[2022.1923,-25.4],[2022.1951,-19.0],[2022.1978,-21.8],[2022.2005,-24.1],[2022.2033,-22.7],[2022.206,-19.7],[2022.2088,-17.7],[2022.2115,-27.3],[2022.2142,-25.4],[2022.217,-19.2],[2022.2197,-22.1],[2022.2225,-26.7],[2022.2252,-17.6],[2022.2279,-17.7],[2022.2307,-19.7],[2022.2334,-22.8],[2022.2361,-22.1],[2022.2389,-21.2],[2022.2416,-18.5],[2022.2444,-21.1],[2022.2498,-17.1],[2022.2526,-19.2],[2022.2553,-20.1],[2022.2608,-20.3],[2022.2635,-22.3],[2022.2663,-17.5],[2022.269,-29.4],[2022.2717,-24.1],[2022.2745,-22.5],[2022.2772,-21.4],[2022.2799,-26.7],[2022.2827,-17.9],[2022.2854,-18.7],[2022.2882,-24.7],[2022.2909,-19.5],[2022.2936,-23.0],[2022.2964,-19.9],[2022.2991,-23.9],[2022.3018,-21.7],[2022.3046,-17.5],[2022.3073,-23.1],[2022.3101,-21.7],[2022.3128,-21.2],[2022.3155,-19.2],[2022.3183,-19.4],[2022.321,-23.9],[2022.3238,-25.8],[2022.3292,-23.5],[2022.332,-20.0],[2022.3347,-20.4],[2022.3374,-24.2],[2022.3402,-24.0],[2022.3429,-16.7],[2022.3457,-21.3],[2022.3484,-20.8],[2022.3511,-23.3],[2022.3539,-22.0],[2022.3566,-24.3],[2022.3593,-22.0],[2022.3621,-30.1],[2022.3648,-19.4],[2022.3676,-15.1],[2022.3703,-21.0],[2022.373,-22.1],[2022.3758,-19.8],[2022.3785,-18.6],[2022.3812,-17.0],[2022.384,-20.2],[2022.3867,-19.7],[2022.3895,-23.2],[2022.3922,-16.4],[2022.3949,-21.1],[2022.4004,-20.5],[2022.4031,-20.1],[2022.4059,-18.3],[2022.4086,-21.8],[2022.4114,-28.7],[2022.4141,-22.7],[2022.4168,-14.7],[2022.4196,-22.2],[2022.4223,-26.9],[2022.4251,-24.8],[2022.4278,-25.5],[2022.4305,-19.9],[2022.4333,-19.5],[2022.436,-21.8],[2022.4387,-22.0],[2022.4415,-22.4],[2022.4442,-16.0],[2022.447,-19.6],[2022.4497,-13.2],[2022.4524,-18.6],[2022.4579,-16.2],[2022.4606,-16.5],[2022.4634,-12.3],[2022.4661,-11.7],[2022.4689,-19.1],[2022.4716,-14.9],[2022.4743,-12.7],[2022.4771,-13.7],[2022.4798,-4.5],[2022.4825,-12.3],[2022.4853,-14.8],[2022.488,-11.4],[2022.4908,-15.8],[2022.4935,-14.7],[2022.4962,-12.4],[2022.499,-14.1],[2022.5017,-17.9],[2022.5044,-10.2],[2022.5072,-16.3],[2022.5099,-10.6],[2022.5127,-14.4],[2022.5154,-11.4],[2022.5181,-10.0],[2022.5209,-12.0],[2022.5236,-11.0],[2022.5264,-13.9],[2022.5291,-15.3],[2022.5318,-12.2],[2022.5346,-9.6],[2022.5373,-9.7],[2022.54,-14.2],[2022.5428,-15.9],[2022.5455,-12.3],[2022.5483,-9.7],[2022.551,-12.0],[2022.5537,-17.0],[2022.5565,-10.2],[2022.5592,-17.8],[2022.5619,-15.9],[2022.5647,-15.2],[2022.5674,-15.6],[2022.5702,-15.4],[2022.5729,-11.6],[2022.5756,-14.3],[2022.5784,-15.4],[2022.5811,-14.8],[2022.5838,-10.6],[2022.5866,-13.6],[2022.5893,-18.1],[2022.5921,-11.8],[2022.5948,-13.0],[2022.5975,-9.1],[2022.6003,-15.7],[2022.603,-11.4],[2022.6057,-14.9],[2022.6085,-21.3],[2022.6112,-10.7],[2022.614,-13.8],[2022.6167,-19.4],[2022.6194,-13.6],[2022.6222,-14.0],[2022.6249,-12.1],[2022.6277,-9.5],[2022.6304,-8.9],[2022.6331,-12.5],[2022.6359,-13.0],[2022.6386,-12.7],[2022.6413,-12.9],[2022.6441,-14.3],[2022.6468,-14.3],[2022.6496,-14.6],[2022.6523,-10.1],[2022.655,-10.3],[2022.6578,-10.5],[2022.6605,-10.2],[2022.6632,-14.1],[2022.666,-11.5],[2022.6687,-12.1],[2022.6715,-16.5],[2022.6742,-12.6],[2022.6769,-9.8],[2022.6797,-16.3],[2022.6824,-15.9],[2022.6851,-12.2],[2022.6879,-16.4],[2022.6906,-16.2],[2022.6934,-13.8],[2022.6961,-15.7],[2022.6988,-18.9],[2022.7016,-14.5],[2022.7043,-12.9],[2022.707,-15.4],[2022.7098,-15.5],[2022.7125,-12.6],[2022.7153,-13.7],[2022.718,-10.0],[2022.7207,-14.2],[2022.7235,-16.0],[2022.729,-16.9],[2022.7317,-11.7],[2022.7344,-10.1],[2022.7372,-11.9],[2022.7399,-13.7],[2022.7426,-16.8],[2022.7454,-14.5],[2022.7481,-8.8],[2022.7509,-10.1],[2022.7536,-15.0],[2022.7563,-18.8],[2022.7591,-12.7],[2022.7618,-12.7],[2022.77,-15.7],[2022.7728,-12.1],[2022.7755,-13.4],[2022.7782,-10.3],[2022.7837,-19.3],[2022.7864,-9.2],[2022.7892,-15.6],[2022.7919,-12.9],[2022.7947,-12.3],[2022.7974,-15.1],[2022.8001,-16.2],[2022.8056,-9.6],[2022.8084,-12.4],[2022.8111,-22.1],[2022.8138,-13.4],[2022.8166,-11.8],[2022.8193,-16.9],[2022.822,-18.6],[2022.8275,-16.0],[2022.8303,-10.4],[2022.833,-9.1],[2022.8357,-14.4],[2022.8385,-20.6],[2022.8412,-19.0],[2022.8439,-18.3],[2022.8467,-11.7],[2022.8494,-18.3],[2022.8522,-21.5],[2022.8549,-14.2],[2022.8604,-13.4],[2022.8631,-19.5],[2022.8658,-19.2],[2022.8686,-19.1],[2022.8713,-17.6],[2022.8741,-23.6],[2022.8768,-19.2],[2022.8795,-20.5],[2022.8823,-22.1],[2022.885,-18.3],[2022.8877,-17.6],[2022.8905,-24.6],[2022.8932,-16.8],[2022.896,-26.1],[2022.8987,-14.7],[2022.9014,-19.3],[2022.9042,-12.7],[2022.9069,-19.9],[2022.9097,-20.4],[2022.9124,-19.7],[2022.9151,-19.1],[2022.9179,-24.1],[2022.9206,-19.1],[2022.9233,-19.5],[2022.9261,-20.2],[2022.9288,-21.2],[2022.9316,-19.4],[2022.9343,-22.6],[2022.937,-26.0],[2022.9425,-22.4],[2022.9452,-20.6],[2022.948,-21.8],[2022.9507,-24.0],[2022.9535,-20.6],[2022.9562,-21.6],[2022.9589,-22.0],[2022.9617,-26.4],[2022.9644,-23.3],[2022.9671,-25.4],[2022.9699,-23.5],[2022.9726,-24.6],[2022.9754,-23.0],[2022.9781,-26.8],[2022.9808,-26.7],[2022.9836,-26.0],[2022.9863,-23.2],[2022.989,-23.0],[2022.9918,-23.8],[2022.9945,-25.4],[2022.9973,-26.2],[2023.0,-24.9],[2023.0027,-17.0],[2023.0055,-28.4],[2023.0082,-17.6],[2023.011,-17.5],[2023.0137,-21.2],[2023.0164,-26.9],[2023.0192,-18.9],[2023.0219,-20.4],[2023.0246,-21.7],[2023.0274,-21.0],[2023.0301,-24.8],[2023.0329,-20.9],[2023.0356,-25.7],[2023.0383,-21.8],[2023.0411,-16.5],[2023.0438,-20.5],[2023.0465,-21.7],[2023.0493,-17.9],[2023.052,-25.5],[2023.0548,-20.2],[2023.0575,-19.4],[2023.0602,-23.5],[2023.063,-22.2],[2023.0657,-22.9],[2023.0684,-24.0],[2023.0712,-18.9],[2023.0739,-19.9],[2023.0767,-27.0],[2023.0794,-17.8],[2023.0821,-23.1],[2023.0849,-25.1],[2023.0876,-22.9],[2023.0903,-24.6],[2023.0931,-23.7],[2023.0958,-20.7],[2023.1013,-15.4],[2023.104,-23.7],[2023.1068,-21.1],[2023.1095,-19.6],[2023.1123,-20.8],[2023.115,-21.8],[2023.1177,-22.7],[2023.1205,-22.4],[2023.1232,-23.2],[2023.1259,-20.9],[2023.1287,-20.3],[2023.1314,-21.6],[2023.1342,-24.5],[2023.1369,-22.5],[2023.1396,-22.1],[2023.1424,-20.3],[2023.1451,-21.4],[2023.1478,-24.4],[2023.1506,-25.0],[2023.1533,-25.5],[2023.1561,-24.6],[2023.1588,-20.2],[2023.1615,-22.6],[2023.1643,-23.2],[2023.167,-19.9],[2023.1697,-22.9],[2023.1725,-22.7],[2023.1752,-18.7],[2023.178,-24.6],[2023.1807,-21.3],[2023.1834,-20.3],[2023.1862,-25.9],[2023.1889,-20.2],[2023.1916,-24.9],[2023.1944,-23.4],[2023.1971,-23.0],[2023.1999,-21.7],[2023.2026,-19.8],[2023.2053,-21.0],[2023.2081,-16.6],[2023.2108,-17.9],[2023.2136,-18.7],[2023.2163,-19.7],[2023.219,-24.0],[2023.2218,-23.1],[2023.2245,-22.8],[2023.2272,-26.9],[2023.23,-20.5],[2023.2327,-23.4],[2023.2355,-22.1],[2023.2382,-22.3],[2023.2409,-21.0],[2023.2437,-21.5],[2023.2464,-22.6],[2023.2491,-21.2],[2023.2519,-20.3],[2023.2546,-26.0],[2023.2574,-21.8],[2023.2601,-19.3],[2023.2628,-20.4],[2023.271,-21.9],[2023.2738,-20.9],[2023.2765,-24.2],[2023.2793,-20.3],[2023.2847,-20.2],[2023.2902,-21.9],[2023.293,-19.3],[2023.2957,-21.1],[2023.2984,-16.1],[2023.3012,-18.5],[2023.3039,-18.6],[2023.3066,-21.0],[2023.3094,-19.2],[2023.3121,-17.9],[2023.3149,-15.9],[2023.3176,-18.8],[2023.3203,-22.1],[2023.3231,-21.3],[2023.3258,-23.4],[2023.3285,-25.0],[2023.3313,-19.6],[2023.3368,-22.2],[2023.3395,-21.8],[2023.3422,-21.6],[2023.345,-14.6],[2023.3477,-15.3],[2023.3504,-20.2],[2023.3532,-20.7],[2023.3559,-26.0],[2023.3587,-19.8],[2023.3614,-22.4],[2023.3641,-26.5],[2023.3669,-28.0],[2023.3696,-21.3],[2023.3723,-20.5],[2023.3751,-19.8],[2023.3778,-19.4],[2023.3806,-15.7],[2023.3833,-19.5],[2023.386,-23.3],[2023.3888,-22.8],[2023.3915,-18.4],[2023.3943,-22.6],[2023.397,-22.7],[2023.3997,-26.1],[2023.4025,-23.5],[2023.4079,-22.5],[2023.4107,-22.0],[2023.4134,-21.4],[2023.4162,-26.3],[2023.4189,-20.6],[2023.4216,-21.5],[2023.4244,-23.9],[2023.4271,-25.1],[2023.4298,-17.8],[2023.4326,-20.8],[2023.4353,-21.7],[2023.4408,-18.6],[2023.4435,-18.2],[2023.4463,-21.1],[2023.449,-25.2],[2023.4517,-18.3],[2023.4545,-15.1],[2023.4572,-19.1],[2023.46,-16.4],[2023.4627,-20.0],[2023.4654,-15.1],[2023.4682,-19.1],[2023.4709,-22.9],[2023.4736,-19.5],[2023.4764,-23.0],[2023.4791,-16.1],[2023.4819,-19.1],[2023.4846,-16.5],[2023.4873,-17.9],[2023.4901,-20.6],[2023.4928,-18.1],[2023.4956,-19.8],[2023.4983,-12.5],[2023.501,-26.2],[2023.5038,-21.4],[2023.5065,-20.2],[2023.5092,-25.1],[2023.512,-24.5],[2023.5147,-19.5],[2023.5175,-15.7],[2023.5202,-20.4],[2023.5229,-16.2],[2023.5257,-17.6],[2023.5284,-17.8],[2023.5311,-19.4],[2023.5339,-16.2],[2023.5366,-18.9],[2023.5394,-16.5],[2023.5421,-22.6],[2023.5448,-25.0],[2023.5476,-16.9],[2023.5503,-24.0],[2023.553,-18.0],[2023.5558,-22.4],[2023.5613,-22.9],[2023.564,-21.5],[2023.5667,-20.0],[2023.5695,-19.0],[2023.5722,-21.1],[2023.5777,-17.5],[2023.5804,-19.1],[2023.5832,-22.2],[2023.5859,-21.4],[2023.5886,-20.5],[2023.5914,-22.6],[2023.5941,-20.8],[2023.5969,-13.9],[2023.5996,-21.5],[2023.6023,-20.6],[2023.6051,-18.3],[2023.6078,-23.7],[2023.6105,-26.2],[2023.6133,-18.5],[2023.616,-23.9],[2023.6188,-18.2],[2023.6215,-17.2],[2023.6242,-20.9],[2023.627,-18.4],[2023.6297,-20.3],[2023.6324,-15.0],[2023.6352,-16.7],[2023.6379,-19.3],[2023.6407,-22.6],[2023.6434,-14.8],[2023.6461,-18.0],[2023.6489,-16.1],[2023.6516,-25.8],[2023.6543,-18.6],[2023.6571,-20.5],[2023.6598,-21.1],[2023.6626,-20.5],[2023.6653,-20.9],[2023.668,-18.3],[2023.6708,-17.7],[2023.6735,-16.4],[2023.6762,-20.2],[2023.679,-21.3],[2023.6817,-15.2],[2023.6845,-19.5],[2023.6872,-20.6],[2023.6927,-18.6],[2023.6954,-27.1],[2023.6982,-22.5],[2023.7009,-17.9],[2023.7036,-17.2],[2023.7064,-17.3],[2023.7091,-19.9],[2023.7118,-15.7],[2023.7146,-21.9],[2023.7173,-18.5],[2023.7201,-24.7],[2023.7228,-23.4],[2023.7255,-21.1],[2023.7283,-19.5],[2023.731,-21.9],[2023.7337,-20.9],[2023.7365,-25.8],[2023.7392,-22.8],[2023.742,-21.3],[2023.7447,-19.3],[2023.7474,-20.2],[2023.7502,-23.0],[2023.7529,-23.9],[2023.7556,-18.4],[2023.7584,-22.0],[2023.7611,-20.4],[2023.7639,-20.9],[2023.7666,-18.6],[2023.7693,-19.8],[2023.7721,-17.2],[2023.7748,-26.4],[2023.7775,-19.6],[2023.7803,-20.4],[2023.783,-22.3],[2023.7858,-18.2],[2023.7885,-21.1],[2023.7912,-18.2],[2023.794,-21.2],[2023.7967,-14.1],[2023.7995,-23.5],[2023.8022,-17.9],[2023.8049,-16.4],[2023.8077,-15.6],[2023.8104,-21.2],[2023.8131,-21.3],[2023.8159,-23.1],[2023.8214,-20.2],[2023.8241,-20.4],[2023.8268,-21.1],[2023.8296,-22.2],[2023.8323,-27.4],[2023.835,-20.2],[2023.8378,-25.4],[2023.8405,-24.8],[2023.8433,-22.2],[2023.846,-28.7],[2023.8487,-21.8],[2023.8542,-24.2],[2023.8569,-25.5],[2023.8597,-26.3],[2023.8624,-24.9],[2023.8652,-26.9],[2023.8679,-25.6],[2023.8706,-23.9],[2023.8761,-23.8],[2023.8789,-22.0],[2023.8816,-27.5],[2023.8843,-23.8],[2023.8871,-27.8],[2023.8898,-22.8],[2023.8925,-27.2],[2023.8953,-30.1],[2023.898,-27.8],[2023.9008,-21.2],[2023.9035,-25.8],[2023.9062,-24.1],[2023.909,-25.5],[2023.9117,-30.0],[2023.9172,-27.6],[2023.9199,-20.9],[2023.9227,-21.8],[2023.9254,-23.2],[2023.9281,-31.4],[2023.9309,-27.5],[2023.9336,-29.0],[2023.9363,-32.2],[2023.9391,-27.8],[2023.9418,-25.9],[2023.9446,-31.7],[2023.9473,-24.6],[2023.95,-29.6],[2023.9528,-25.7],[2023.9555,-28.9],[2023.9582,-25.7],[2023.961,-21.5],[2023.9637,-24.7],[2023.9665,-24.6],[2023.9692,-24.2],[2023.9719,-26.1],[2023.9747,-29.0],[2023.9774,-24.3],[2023.9802,-28.6],[2023.9829,-23.7],[2023.9856,-25.5],[2023.9911,-28.7],[2023.9938,-26.2],[2023.9966,-25.1],[2023.9993,-29.4],[2024.0021,-25.5],[2024.0048,-23.4],[2024.0075,-26.0],[2024.0103,-31.2],[2024.013,-26.4],[2024.0157,-26.7],[2024.0185,-28.0],[2024.0212,-28.0],[2024.0267,-26.9],[2024.0294,-24.6],[2024.0349,-25.7],[2024.0376,-21.1],[2024.0404,-26.4],[2024.0431,-26.8],[2024.0459,-25.4],[2024.0486,-25.8],[2024.0513,-26.2],[2024.0541,-29.2],[2024.0568,-24.1],[2024.0623,-25.1],[2024.065,-27.2],[2024.0678,-19.7],[2024.0705,-24.7],[2024.0732,-26.6],[2024.076,-27.9],[2024.0787,-26.4],[2024.0815,-29.1],[2024.0842,-25.7],[2024.0869,-30.7],[2024.0897,-21.4],[2024.0924,-29.6],[2024.0951,-30.3],[2024.0979,-25.2],[2024.1006,-31.0],[2024.1034,-26.8],[2024.1061,-28.3],[2024.1088,-25.3],[2024.1116,-28.1],[2024.1143,-31.9],[2024.117,-29.2],[2024.1198,-32.6],[2024.1225,-32.7],[2024.1253,-29.8],[2024.128,-33.3],[2024.1307,-29.5],[2024.1362,-25.8],[2024.1389,-29.9],[2024.1417,-26.4],[2024.1444,-25.3],[2024.1472,-25.0],[2024.1526,-30.3],[2024.1554,-27.9],[2024.1581,-23.6],[2024.1608,-26.3],[2024.1636,-24.2],[2024.1663,-25.2],[2024.1691,-26.3],[2024.1718,-24.3],[2024.1745,-33.1],[2024.1773,-27.7],[2024.18,-20.8],[2024.1828,-25.5],[2024.1855,-21.6],[2024.1882,-22.5],[2024.191,-23.9],[2024.1937,-25.7],[2024.1964,-27.3],[2024.1992,-25.0],[2024.2019,-26.9],[2024.2074,-27.2],[2024.2101,-31.4],[2024.2129,-28.9],[2024.2156,-23.4],[2024.2183,-27.1],[2024.2211,-28.5],[2024.2238,-28.5],[2024.2266,-28.9],[2024.2293,-27.8],[2024.232,-29.2],[2024.2348,-28.2],[2024.2375,-28.6],[2024.243,-29.6],[2024.2485,-25.2],[2024.2512,-25.3],[2024.2539,-28.2],[2024.2567,-20.4],[2024.2594,-23.2],[2024.2621,-24.8],[2024.2649,-26.8],[2024.2676,-24.9],[2024.2704,-27.9],[2024.2731,-34.1],[2024.2758,-25.7],[2024.2786,-27.2],[2024.2813,-30.0],[2024.2841,-29.7],[2024.2868,-34.3],[2024.2895,-29.6],[2024.2923,-22.9],[2024.295,-23.7],[2024.2977,-30.3],[2024.3005,-34.2],[2024.3032,-32.8],[2024.306,-29.8],[2024.3087,-28.7],[2024.3142,-29.2],[2024.3169,-26.7],[2024.3196,-29.4],[2024.3224,-23.9],[2024.3251,-27.8],[2024.3279,-32.2],[2024.3361,-26.8],[2024.3388,-26.9],[2024.3415,-27.9],[2024.3443,-26.2],[2024.347,-26.2],[2024.3498,-28.5],[2024.3525,-31.2],[2024.3552,-26.1],[2024.358,-29.7],[2024.3607,-28.9],[2024.3634,-25.5],[2024.3662,-27.2],[2024.3689,-29.1],[2024.3717,-30.0],[2024.3744,-27.2],[2024.3771,-25.2],[2024.3799,-31.5],[2024.3826,-26.1],[2024.3854,-26.4],[2024.3881,-25.2],[2024.3936,-25.8],[2024.3963,-26.0],[2024.399,-25.7],[2024.4018,-29.3],[2024.4045,-24.3],[2024.41,-29.9],[2024.4127,-28.0],[2024.4155,-28.0],[2024.4182,-19.6],[2024.4209,-29.4],[2024.4237,-28.1],[2024.4264,-24.1],[2024.4292,-21.7],[2024.4319,-24.6],[2024.4346,-35.4],[2024.4374,-27.1],[2024.4401,-25.9],[2024.4428,-23.1],[2024.4456,-28.9],[2024.4483,-31.2],[2024.4511,-27.8],[2024.4538,-24.9],[2024.4565,-32.4],[2024.4593,-28.6],[2024.462,-24.5],[2024.4648,-30.9],[2024.4675,-24.0],[2024.4702,-29.4],[2024.473,-26.0],[2024.4757,-27.7],[2024.4784,-19.2],[2024.4812,-17.7],[2024.4839,-27.3],[2024.4867,-21.5],[2024.4894,-27.6],[2024.4921,-26.8],[2024.4949,-23.3],[2024.4976,-27.5],[2024.5003,-30.0],[2024.5031,-27.3],[2024.5058,-21.7],[2024.5086,-29.6],[2024.5113,-24.2],[2024.514,-25.0],[2024.5168,-28.1],[2024.5195,-18.6],[2024.5222,-29.0],[2024.525,-25.3],[2024.5277,-29.8],[2024.5305,-23.2],[2024.5332,-21.9],[2024.5359,-18.2],[2024.5387,-22.3],[2024.5414,-23.0],[2024.5441,-25.9],[2024.5469,-26.2],[2024.5496,-25.3],[2024.5524,-23.1],[2024.5551,-25.2],[2024.5578,-26.6],[2024.5606,-29.1],[2024.5633,-30.3],[2024.5661,-28.1],[2024.5688,-28.6],[2024.5715,-28.9],[2024.5743,-28.0],[2024.5797,-29.8],[2024.5825,-31.4],[2024.5852,-28.7],[2024.588,-31.5],[2024.5907,-31.0],[2024.5934,-31.8],[2024.5962,-29.6],[2024.5989,-29.6],[2024.6016,-28.4],[2024.6044,-28.5],[2024.6071,-27.5],[2024.6099,-26.3],[2024.6126,-27.7],[2024.6153,-26.4],[2024.6181,-27.4],[2024.6208,-29.9],[2024.6235,-31.8],[2024.6263,-31.1],[2024.629,-27.4],[2024.6318,-22.4],[2024.6345,-27.4],[2024.6372,-21.4],[2024.64,-25.4],[2024.6454,-27.9],[2024.6482,-24.6],[2024.6509,-29.3],[2024.6537,-29.3],[2024.6564,-31.5],[2024.6619,-31.0],[2024.6646,-25.1],[2024.6674,-28.7],[2024.6701,-28.1],[2024.6728,-23.2],[2024.6756,-25.6],[2024.6783,-25.1],[2024.681,-25.0],[2024.6838,-21.6],[2024.6865,-18.4],[2024.6893,-21.2],[2024.692,-28.3],[2024.6947,-21.8],[2024.6975,-26.9],[2024.7002,-24.5],[2024.7029,-29.3],[2024.7057,-28.8],[2024.7084,-24.3],[2024.7112,-23.2],[2024.7139,-29.0],[2024.7166,-31.6],[2024.7194,-30.1],[2024.7221,-27.2],[2024.7248,-30.2],[2024.7276,-20.6],[2024.7303,-32.1],[2024.7331,-27.3],[2024.7358,-29.2],[2024.7385,-27.2],[2024.7413,-34.4],[2024.744,-31.0],[2024.7467,-28.4],[2024.7495,-28.1],[2024.755,-29.2],[2024.7577,-31.3],[2024.7604,-25.1],[2024.7632,-29.9],[2024.7659,-32.7],[2024.7687,-33.9],[2024.7714,-32.3],[2024.7741,-26.3],[2024.7769,-32.7],[2024.7796,-24.8],[2024.7823,-30.8],[2024.7851,-33.7],[2024.7878,-27.1],[2024.7906,-21.9],[2024.796,-26.5],[2024.7988,-26.2],[2024.8015,-26.1],[2024.8042,-25.3],[2024.807,-29.1],[2024.8097,-27.3],[2024.8125,-28.1],[2024.8152,-28.2],[2024.8179,-35.5],[2024.8207,-30.0],[2024.8234,-28.0],[2024.8261,-25.9],[2024.8289,-33.5],[2024.8316,-30.9],[2024.8344,-32.0],[2024.8371,-30.3],[2024.8398,-26.3],[2024.8426,-30.6],[2024.8453,-31.0],[2024.848,-32.9],[2024.8508,-31.0],[2024.8535,-35.0],[2024.8563,-35.5],[2024.859,-29.7],[2024.8617,-31.9],[2024.8645,-26.9],[2024.8672,-26.8],[2024.87,-30.9],[2024.8727,-27.9],[2024.8754,-34.9],[2024.8809,-29.9],[2024.8836,-30.0],[2024.8864,-30.1],[2024.8891,-32.0],[2024.8919,-30.3],[2024.8946,-31.6],[2024.8973,-28.0],[2024.9001,-29.8],[2024.9028,-26.9],[2024.9055,-34.5],[2024.9083,-31.2],[2024.911,-37.8],[2024.9138,-35.0],[2024.9165,-30.5],[2024.9192,-33.0],[2024.922,-31.0],[2024.9247,-32.0],[2024.9274,-27.6],[2024.9329,-30.3],[2024.9357,-31.4],[2024.9384,-31.0],[2024.9411,-30.2],[2024.9439,-30.7],[2024.9466,-29.1],[2024.9493,-33.8],[2024.9548,-31.1],[2024.9576,-30.7],[2024.9603,-29.9],[2024.963,-32.1],[2024.9658,-35.0],[2024.9685,-31.0],[2024.9713,-31.3],[2024.974,-33.2],[2024.9767,-37.8],[2024.9795,-34.0],[2024.9822,-34.8],[2024.9849,-39.1],[2024.9877,-32.2],[2024.9904,-35.3],[2024.9932,-30.7],[2024.9959,-35.4]];
+
+
+
+const CENTRE = [-1524600.574, 6191509.669, 147420.143], RC = G.enuAt(CENTRE), REFP = "REF1";
+function epochAdj(vec, scale) {
+  const res = G.adjust(vec, {[REFP]: [0, 0, 0]}, scale), names = [REFP, ...Object.keys(res.col).sort()], n = names.length;
+  const Q = G.zeros(3 * n, 3 * n), x = new Array(3 * n).fill(0);
+  names.slice(1).forEach((a, ii) => { const i = ii + 1; for (let k = 0; k < 3; k++) x[3 * i + k] = res.coords[a][k];
+    names.slice(1).forEach((b, jj) => { const j = jj + 1, ca = res.col[a], cb = res.col[b]; for (let p = 0; p < 3; p++) for (let q = 0; q < 3; q++) Q[3 * i + p][3 * j + q] = res.Qx[ca + p][cb + q]; }); });
+  return {names, x, Q, om: res.s0sq * res.dof, f: res.dof};
+}
+function sTrans(names, datum) { const n = names.length, Gm = G.zeros(3 * n, 3), Wd = names.flatMap(a => datum.includes(a) ? [1, 1, 1] : [0, 0, 0]);
+  for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) Gm[3 * i + k][k] = 1;
+  const GtW = G.T(Gm).map(r => r.map((v, j) => v * Wd[j])), M = G.mul(G.mul(Gm, G.inv(G.mul(GtW, Gm))), GtW); return G.sub(G.eye(3 * n), M); }
+function congruence(names, d, Qd, s0sq, f, pts, alpha) {
+  const idx = []; names.forEach((a, i) => { if (pts.includes(a)) idx.push(3 * i, 3 * i + 1, 3 * i + 2); });
+  const S = sTrans(names.filter(a => pts.includes(a)), pts), dS = G.mv(S, idx.map(i => d[i])), QS = G.mul(G.mul(S, idx.map(i => idx.map(j => Qd[i][j]))), G.T(S));
+  const om = G.dot(dS, G.mv(G.pinv(QS, 1e-10), dS)), h = 3 * (pts.length - 1); return [om / (h * s0sq), G.fPpf(1 - alpha, h, f)];
+}
+function compute1(s) {
+  const v2 = G.vec(VEC2);
+  if (s.move) { const D = G.mv(G.T(RC), s.move.enu.map(v => v / 1000)); for (const v of v2) { if (v.to === s.move.pt) v.d = G.vadd(v.d, D); if (v.from === s.move.pt) v.d = G.vsub(v.d, D); } }
+  const e1 = epochAdj(G.vec(VEC), s.scale), e2 = epochAdj(v2, s.scale), f = e1.f + e2.f, s0sq = (e1.om + e2.om) / f;
+  const names = e1.names, d = G.vsub(e2.x, e1.x), Qd = G.add(e1.Q, e2.Q); let stable = names.slice(); const steps = [];
+  for (;;) { const [T, lim] = congruence(names, d, Qd, s0sq, f, stable, s.alpha); const st = {pts: stable.slice(), T, lim, out: null}; steps.push(st);
+    if (T <= lim || stable.length <= 2) break;
+    let best = null; for (const p of stable) { const t = congruence(names, d, Qd, s0sq, f, stable.filter(q => q !== p), s.alpha)[0]; if (!best || t < best[1]) best = [p, t]; }
+    st.out = best[0]; stable = stable.filter(q => q !== best[0]); }
+  const S = sTrans(names, stable), dS = G.mv(S, d), QS = G.mul(G.mul(S, Qd), G.T(S)), lim3 = G.fPpf(1 - s.alpha, 3, f);
+  const pts = names.map((a, i) => { const dd = dS.slice(3 * i, 3 * i + 3), Qi = G.block(QS, 3 * i, 3 * i, 3, 3), de = G.mv(RC, dd).map(v => v * 1000);
+    const Qe = G.sc(G.mul(G.mul(RC, Qi), G.T(RC)), 1e6), sd = G.diag(Qe).map(q => Math.sqrt(q * s0sq)), T = G.dot(dd, G.solve(Qi, dd)) / (3 * s0sq);
+    return {a, de, sd, T, moved: T > lim3}; });
+  return {s0: [e1.om / e1.f, e2.om / e2.f, s0sq, f], steps, stable, pts, lim3};
+}
+function design15(t, off, seas, tOff) { const t0 = G.mean(t); return t.map(ti => { const r = [1, ti - t0];
+  if (seas) for (const k of [1, 2]) r.push(Math.cos(2 * Math.PI * k * ti), Math.sin(2 * Math.PI * k * ti)); if (off) r.push(ti >= tOff ? 1 : 0); return r; }); }
+function fit15(t, y, off, seas, tOff) { const A = design15(t, off, seas, tOff), N = G.mul(G.T(A), A), Ni = G.inv(N), x = G.mv(Ni, G.mv(G.T(A), y));
+  const v = G.vsub(y, G.mv(A, x)), s0 = Math.sqrt(G.dot(v, v) / (y.length - A[0].length)); return {x, sd: G.diag(Ni).map(q => s0 * Math.sqrt(q)), s0, A}; }
+function flicker(n, rng) { let m = 1; while (m < 2 * n) m *= 2; const re = [], im = [];
+  for (let i = 0; i < m; i++) { re.push(rng.n()); im.push(0); } G.fft(re, im);
+  for (let k = 0; k < m; k++) { const kk = Math.min(k, m - k) || 1, f = Math.sqrt(kk / m); re[k] /= f; im[k] /= f; }
+  G.fft(re, im, true); const x = re.slice(0, n), mu = G.mean(x), sd = G.std(x); return x.map(v => (v - mu) / sd); }
+function compute2(s) {
+  const all = DAILY15.filter(r => r[0] < DAILY15[0][0] + s.yr + 1e-6), t = all.map(r => r[0]), y = all.map(r => r[1]);
+  const off = s.off && s.tOff > t[0] && s.tOff < t[t.length - 1], F = fit15(t, y, off, s.seas, s.tOff), x = F.x, out = {n: t.length, t, y, F};
+  out.vel = [x[1], F.sd[1]]; if (s.seas) { out.ann = Math.hypot(x[2], x[3]); out.semi = Math.hypot(x[4], x[5]); } out.offOmitted = s.off && !off; if (off) out.offset = [x[x.length - 1], F.sd[F.sd.length - 1]];
+  const short = DAILY15.filter(r => r[0] < DAILY15[0][0] + 1.5), ts = short.map(r => r[0]), ys = short.map(r => r[1]), full = DAILY15.map(r => r[0]), fy = DAILY15.map(r => r[1]);
+  const alt = [["Full six years, offset not modelled", fit15(full, fy, false, true, s.tOff)], ["First 1.5 years, no seasonal terms", fit15(ts, ys, false, false, s.tOff)], ["First 1.5 years, with seasonal terms", fit15(ts, ys, false, true, s.tOff)]];
+  out.alt = alt.map(([n, f]) => [n, f.x[1], f.sd[1]]);
+  const rng = G.rng(s.seed), n = Math.round((t[t.length - 1] - t[0]) * 365.25) + 1, day = t.map(ti => Math.round((ti - t[0]) * 365.25));
+  const vel = [], formal = [];
+  for (let k = 0; k < s.ns; k++) { const fl = flicker(n, rng), noise = []; for (let i = 0; i < n; i++) noise.push(s.wn * rng.n() + s.fn * fl[i]);
+    const yy = day.map(d => noise[d]), ff = fit15(t, yy, off, s.seas, s.tOff); vel.push(ff.x[1]); formal.push(ff.sd[1]); }
+  out.sim = {vel, formal: G.mean(formal), scatter: G.std(vel)}; return out;
+}
+function UI() {
+  G.tabs(); const mp = G.$("mp"); ["REF1", "P1", "P2", "P3", "P4", "P5", "REF2"].forEach(p => mp.add(new Option(p, p)));
+  window.reset1 = () => { G.$("sc").value = 2.8; G.$("al").value = 5; mp.value = ""; ["me", "mn", "mu"].forEach(k => G.$(k).value = 0); run1(); };
+  window.run1 = () => {
+    const s = {scale: G.num("sc"), alpha: G.num("al") / 100, move: mp.value ? {pt: mp.value, enu: [G.num("me"), G.num("mn"), G.num("mu")]} : null}, r = compute1(s);
+    G.$("c1").innerHTML = `<div>Epoch 1: s₀² = ${G.f(r.s0[0], 2)}; epoch 2: s₀² = ${G.f(r.s0[1], 2)}; pooled <b>${G.f(r.s0[2], 2)}</b> with ${r.s0[3]} degrees of freedom.</div>` +
+      G.table(["Step", "Points tested", "T", "Limit", "Result"], r.steps.map((st, i) => ({cells: [i, st.pts.join(" "), G.f(st.T, 2), G.f(st.lim, 2), st.out ? `<span class="bad">fails: ${st.out} removed</span>` : '<span class="ok">passes</span>'], flag: !!st.out})))
+      + `<div>Datum: the ${r.stable.length} stable points ${r.stable.join(", ")}.</div>`;
+    G.$("c2").innerHTML = G.table(["Point", "East (mm)", "North (mm)", "Up (mm)", "sE", "sN", "sU (mm)", "T", "Limit"], r.pts.map(p => ({cells: [p.a, ...p.de.map(v => G.f(v, 1)), ...p.sd.map(v => G.f(v, 1)), G.f(p.T, 2) + (p.moved ? " *" : ""), G.f(r.lim3, 2)], flag: p.moved})))
+      + '<div class="note">* moved significantly at the chosen level.</div>';
+    const E = {}; for (const [k, v] of Object.entries(CTRL)) E[k] = v; const base = G.adjust(G.vec(VEC), CTRL, 2.8).coords;
+    const pos = {}; for (const n in base) pos[n] = G.mv(RC, G.vsub(base[n], CTRL.REF1)).map(v => v / 1000);
+    const S = 0.12, series = G.vec(VEC).map(v => ({x: [pos[v.from][0], pos[v.to][0]], y: [pos[v.from][1], pos[v.to][1]], color: "#c7d2de", width: 1}));
+    r.pts.forEach(p => { const [x0, y0] = pos[p.a], x1 = x0 + p.de[0] * S, y1 = y0 + p.de[1] * S, col = p.moved ? G.PAL[1] : G.PAL[0], rr = 2.45 * p.sd[0] * S;
+      series.push({x: [x0, x1], y: [y0, y1], color: col, width: 2.4}); const cx = [], cy = []; for (let i = 0; i <= 60; i++) { cx.push(x1 + rr * Math.cos(i / 60 * 2 * Math.PI)); cy.push(y1 + rr * Math.sin(i / 60 * 2 * Math.PI)); }
+      series.push({x: cx, y: cy, color: col, dash: [3, 3], width: 1}); });
+    series.push({x: [12, 12 + 10 * S], y: [-1.8, -1.8], color: "#888", width: 3});
+    const pl = G.plot(G.$("cv1"), {xlabel: "East (km) — arrows: 10 mm = bar", ylabel: "North (km)", xlim: [-2, 17.5], ylim: [-2.5, 10.5], series});
+    pl.ctx.fillStyle = getComputedStyle(document.body).getPropertyValue("--fg"); r.pts.forEach(p => pl.ctx.fillText(`${p.a} (up ${G.f(p.de[2], 0)})`, pl.X(pos[p.a][0]) + 6, pl.Y(pos[p.a][1]) + 16));
+  };
+  window.reset2 = () => { [["to", 2022.45], ["yr", 6], ["wn", 2.5], ["fn", 2.0], ["ns", 300], ["sd", 6]].forEach(([k, v]) => G.$(k).value = v); G.$("se").value = "1"; G.$("of").value = "1"; run2(); };
+  window.run2 = () => {
+    const s = {tOff: G.num("to"), seas: G.$("se").value === "1", off: G.$("of").value === "1", yr: G.num("yr"), wn: G.num("wn"), fn: G.num("fn"), ns: Math.max(10, Math.min(2000, Math.round(G.num("ns")))), seed: Math.round(G.num("sd"))};
+    G.$("s2").innerHTML = "Simulating…"; setTimeout(() => {
+      const r = compute2(s);
+      let o = `<div>${r.n} daily heights.</div>` + G.table(["Estimate", "Value", "Formal sd"], [["Velocity (mm/yr)", G.f(r.vel[0], 2), G.f(r.vel[1], 2)],
+        ...(s.seas ? [["Annual amplitude (mm)", G.f(r.ann, 2), ""], ["Semi-annual amplitude (mm)", G.f(r.semi, 2), ""]] : []), ...(r.offset ? [[`Offset at ${s.tOff} (mm)`, G.f(r.offset[0], 2), G.f(r.offset[1], 2)]] : r.offOmitted ? [["Offset", "not modelled: its epoch is outside the data used", ""]] : []),
+        ["Residual sd (mm)", G.f(r.F.s0, 2), ""]]);
+      o += "<h3>Velocity from other choices</h3>" + G.table(["Choice", "Velocity (mm/yr)", "Formal sd"], r.alt.map(a => [a[0], G.f(a[1], 2), G.f(a[2], 2)]));
+      G.$("s1").innerHTML = o;
+      const tt = []; for (let i = 0; i <= 600; i++) tt.push(r.t[0] + (r.t[r.t.length - 1] - r.t[0]) * i / 600);
+      const fy = G.mv(design15(tt, s.off, s.seas, s.tOff).map((row, i) => row), r.F.x), t0 = G.mean(r.t), A2 = tt.map(ti => { const row = [1, ti - t0]; if (s.seas) for (const k of [1, 2]) row.push(Math.cos(2 * Math.PI * k * ti), Math.sin(2 * Math.PI * k * ti)); if (s.off) row.push(ti >= s.tOff ? 1 : 0); return row; });
+      G.plot(G.$("cv2"), {xlabel: "Year", ylabel: "Up (mm)", series: [{type: "dot", r: 1.2, x: r.t, y: r.y, color: "#9db7cf"}, {name: "fitted model", x: tt, y: G.mv(A2, r.F.x), width: 1.8}], vlines: [{x: s.tOff, color: G.PAL[1]}]});
+      const sim = r.sim;
+      G.$("s2").innerHTML = G.table(["Noise alone, " + s.ns + " simulated series", "mm/yr"], [["Mean formal sd of the velocity", G.f(sim.formal, 2)], ["Actual scatter of the velocity", G.f(sim.scatter, 2)], ["Ratio", G.f(sim.scatter / sim.formal, 1)]]);
+      const bins = 30, mn = Math.min(...sim.vel), mx = Math.max(...sim.vel), w = (mx - mn) / bins, h = new Array(bins).fill(0); sim.vel.forEach(v => h[Math.min(bins - 1, Math.floor((v - mn) / w))]++);
+      G.plot(G.$("cv3"), {xlabel: "Velocity estimated from noise alone (mm/yr)", ylabel: "Count", series: [{type: "bar", x: h.map((_, i) => mn + (i + 0.5) * w), y: h, color: "#9db7cf"}],
+        vlines: [{x: -1.96 * sim.formal, color: G.PAL[1]}, {x: 1.96 * sim.formal, color: G.PAL[1]}]});
+    }, 20);
+  };
+  reset1(); reset2();
+}
+
+if (typeof document !== 'undefined') window.addEventListener('DOMContentLoaded', UI);
+
+</script>
+</body>
+</html>

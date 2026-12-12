@@ -1,0 +1,28 @@
+GNSSapps – Companion apps for "GNSS for Practising Surveyors"
+Copyright (c) 2026 Yam Khoon Tor. All rights reserved.
+
+1. Licence. Readers of the book "GNSS for Practising Surveyors: Principles, Methods
+   and Network Adjustment for Surveyors and Engineers" are granted a non-exclusive,
+   non-transferable licence to use these apps online, to download them for use
+   offline, and to copy and modify them for their own study, teaching, research and
+   professional work.
+
+2. Restrictions. The apps, in original or modified form, may not be sold, published,
+   hosted for others or redistributed, on their own or as part of another product or
+   service, without the prior written permission of the author.
+
+3. Acknowledgement. Where results obtained with the apps, or with software derived
+   from them, are published, acknowledgement of the book is requested.
+
+4. Data. All data in the apps are simulated, and all coordinates, velocities, datums
+   and parameters are illustrative. They do not describe any real mark, network,
+   structure or national datum and must not be used in survey work.
+
+5. No warranty. The apps are provided "as is", without warranty of any kind, express
+   or implied, including but not limited to warranties of merchantability, fitness
+   for a particular purpose and non-infringement. In no event shall the author be
+   liable for any claim, damages or other liability arising from, out of or in
+   connection with the apps or their use. Before any app, or software derived from
+   one, is used on real data, its user must verify it independently.
+
+The apps were built with the help of Claude, an AI assistant made by Anthropic.

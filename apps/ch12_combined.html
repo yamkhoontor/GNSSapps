@@ -1,0 +1,430 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Combined GNSS, Total Station and Levelling Adjustment – GNSSapps</title>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--fg:#1d2430;--muted:#5b6575;--line:#d9dee6;--grid:#e6e9ee;--acc:#1f4e79;--acc2:#b03a2e;--flag:#fde8e4;--ok:#2e7d32}
+@media (prefers-color-scheme:dark){:root{--bg:#14181f;--card:#1c222b;--fg:#e4e8ee;--muted:#9aa4b2;--line:#343c48;--grid:#2a313c;--acc:#7fb2e5;--acc2:#ef8a7a;--flag:#4a2622;--ok:#81c784}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{background:var(--acc);color:#fff;padding:14px 20px}
+@media (prefers-color-scheme:dark){header{background:#16365a}}
+header a{color:#fff;opacity:.85;text-decoration:none;font-size:13px}
+header .book{font-size:13px;opacity:.85}
+header h1{margin:4px 0 2px;font-size:22px;font-weight:650}
+header p{margin:0;font-size:14px;opacity:.92;max-width:900px}
+main{max-width:1180px;margin:0 auto;padding:16px}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+.tabs button{border:1px solid var(--line);background:var(--card);color:var(--fg);padding:7px 14px;border-radius:7px;cursor:pointer;font:inherit}
+.tabs button.on{background:var(--acc);color:#fff;border-color:var(--acc)}
+@media (prefers-color-scheme:dark){.tabs button.on{color:#14181f}}
+.grid{display:grid;grid-template-columns:330px 1fr;gap:16px;align-items:start}
+@media (max-width:860px){.grid{grid-template-columns:1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin-bottom:16px}
+.card h2{font-size:16px;margin:0 0 10px;color:var(--acc)}
+.card h3{font-size:14px;margin:14px 0 6px}
+label.f{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:6px 0;font-size:14px}
+label.f input,label.f select{width:120px;padding:4px 6px;border:1px solid var(--line);border-radius:5px;background:var(--bg);color:var(--fg);font:inherit;text-align:right}
+label.f select{text-align:left}
+.hint{font-size:12.5px;color:var(--muted);margin:2px 0 8px}
+.btns{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+.btns button{padding:7px 14px;border-radius:7px;border:1px solid var(--acc);background:var(--acc);color:#fff;cursor:pointer;font:inherit}
+.btns button.alt{background:transparent;color:var(--acc)}
+@media (prefers-color-scheme:dark){.btns button{color:#14181f}.btns button.alt{color:var(--acc)}}
+table{border-collapse:collapse;width:100%;font-size:13.5px;margin:4px 0 8px;font-variant-numeric:tabular-nums}
+th,td{padding:4px 7px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+th{color:var(--muted);font-weight:600}
+tr.flag td{background:var(--flag)}
+.scroll{overflow-x:auto}
+textarea{width:100%;font:12px/1.35 ui-monospace,Consolas,monospace;background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:6px;padding:6px}
+.res{font-size:14px}
+.big{font-size:20px;font-weight:650}
+.kv{display:grid;grid-template-columns:auto auto;gap:2px 14px;font-variant-numeric:tabular-nums}
+.kv div:nth-child(odd){color:var(--muted)}
+canvas{width:100%;height:300px;display:block}
+canvas.tall{height:380px}
+.ok{color:var(--ok);font-weight:600}.bad{color:var(--acc2);font-weight:600}
+.note{font-size:13px;color:var(--muted)}
+footer{max-width:1180px;margin:0 auto;padding:6px 16px 26px;font-size:12.5px;color:var(--muted)}
+input[type=checkbox]{width:auto}
+</style>
+</head>
+<body>
+<header>
+<a href="../index.html">← All apps</a> · <span class="book">GNSS for Practising Surveyors · Chapter 12</span>
+<h1>Combined GNSS, Total Station and Levelling Adjustment</h1>
+<p>A small site network adjusted in 3-D: GNSS vectors, directions, zenith angles, slope distances and levelled height differences together, with the deflection of the vertical, an EDM scale and variance components for each group of observations.</p>
+</header>
+<main id="app">
+
+<div class="grid"><div>
+<div class="card"><h2>A priori standard deviations</h2>
+<label class="f">Directions (″)<input id="sd" value="3.0"></label>
+<label class="f">Zenith angles (″)<input id="sz" value="3.0"></label>
+<label class="f">Levelling (mm/√km)<input id="sl" value="0.5"></label>
+<label class="f">GNSS covariance factor<input id="sg" value="1.0"></label>
+<div class="hint">Distances keep the σ in the data (1 mm + 1.5 ppm). In the simulation the true values are 1″, 1″, 1 mm/√km and 2 × formal standard deviations.</div>
+<h3>Deflection of the vertical (″)</h3>
+<label class="f">ξ (north)<input id="xi" value="2.1"></label>
+<label class="f">η (east)<input id="eta" value="-4.1"></label>
+<label class="f">Variance component estimation<select id="vce"><option value="1">on</option><option value="0">off</option></select></label>
+<label class="f">Least redundancy for a component<input id="minr" value="3"></label>
+<div class="btns"><button onclick="run()">Adjust</button><button class="alt" onclick="reset()">Book example</button></div></div>
+</div><div>
+<div class="card"><h2>1. With the a priori weights</h2><div id="o1"></div></div>
+<div class="card"><h2>2. Variance components</h2><div class="scroll" id="o2"></div></div>
+<div class="card"><h2>3. Final adjustment</h2><div id="o3"></div></div>
+<div class="card"><h2>4. Deflection of the vertical ignored</h2><div id="o4"></div></div>
+</div></div>
+
+</main>
+<footer>All data in this app are simulated, and all coordinates, velocities and parameters are illustrative; they must not be used in survey work. The app is a teaching tool: verify any result independently before relying on it. Works offline once downloaded. © 2026 Yam Khoon Tor. All rights reserved.</footer>
+<script>
+/* GNSSapps common library: matrices, geodesy, statistics, random numbers, plots.
+   (c) 2026 Yam Khoon Tor. Companion apps of "GNSS for Practising Surveyors". */
+"use strict";
+const G = {};
+// ---------- matrices (arrays of rows) ----------
+G.zeros = (r, c) => Array.from({length: r}, () => new Array(c).fill(0));
+G.eye = n => { const A = G.zeros(n, n); for (let i = 0; i < n; i++) A[i][i] = 1; return A; };
+G.T = A => A[0].map((_, j) => A.map(r => r[j]));
+G.mul = (A, B) => {
+  const n = A.length, m = B[0].length, k = B.length, C = G.zeros(n, m);
+  for (let i = 0; i < n; i++) { const Ai = A[i], Ci = C[i];
+    for (let p = 0; p < k; p++) { const a = Ai[p]; if (a === 0) continue; const Bp = B[p];
+      for (let j = 0; j < m; j++) Ci[j] += a * Bp[j]; } }
+  return C;
+};
+G.mv = (A, x) => A.map(r => r.reduce((s, a, j) => s + a * x[j], 0));
+G.dot = (a, b) => a.reduce((s, v, i) => s + v * b[i], 0);
+G.add = (A, B) => A.map((r, i) => r.map((v, j) => v + B[i][j]));
+G.sub = (A, B) => A.map((r, i) => r.map((v, j) => v - B[i][j]));
+G.sc = (A, s) => A.map(r => r.map(v => v * s));
+G.vadd = (a, b) => a.map((v, i) => v + b[i]);
+G.vsub = (a, b) => a.map((v, i) => v - b[i]);
+G.vsc = (a, s) => a.map(v => v * s);
+G.norm = a => Math.sqrt(G.dot(a, a));
+G.diag = A => A.map((r, i) => r[i]);
+G.trace = A => A.reduce((s, r, i) => s + r[i], 0);
+G.copy = A => A.map(r => r.slice());
+G.inv = A0 => {
+  const n = A0.length, A = G.copy(A0), I = G.eye(n);
+  for (let c = 0; c < n; c++) {
+    let p = c; for (let r = c + 1; r < n; r++) if (Math.abs(A[r][c]) > Math.abs(A[p][c])) p = r;
+    if (Math.abs(A[p][c]) < 1e-300) throw new Error("singular matrix");
+    [A[c], A[p]] = [A[p], A[c]]; [I[c], I[p]] = [I[p], I[c]];
+    const d = A[c][c];
+    for (let j = 0; j < n; j++) { A[c][j] /= d; I[c][j] /= d; }
+    for (let r = 0; r < n; r++) if (r !== c) { const f = A[r][c]; if (f === 0) continue;
+      for (let j = 0; j < n; j++) { A[r][j] -= f * A[c][j]; I[r][j] -= f * I[c][j]; } }
+  }
+  return I;
+};
+G.solve = (A, b) => G.mv(G.inv(A), b);
+G.block = (A, r0, c0, nr, nc) => A.slice(r0, r0 + nr).map(r => r.slice(c0, c0 + nc));
+// symmetric eigen-decomposition by Jacobi rotations: {val, vec (columns)}
+G.symEig = A0 => {
+  const n = A0.length, A = G.copy(A0), V = G.eye(n);
+  for (let sweep = 0; sweep < 100; sweep++) {
+    let off = 0; for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) off += A[i][j] ** 2;
+    if (off < 1e-30 * (1 + G.trace(A.map(r => r.map(v => v * v))))) break;
+    for (let p = 0; p < n; p++) for (let q = p + 1; q < n; q++) {
+      if (Math.abs(A[p][q]) < 1e-300) continue;
+      const th = (A[q][q] - A[p][p]) / (2 * A[p][q]);
+      const t = Math.sign(th || 1) / (Math.abs(th) + Math.sqrt(th * th + 1));
+      const c = 1 / Math.sqrt(t * t + 1), s = t * c;
+      for (let k = 0; k < n; k++) { const akp = A[k][p], akq = A[k][q];
+        A[k][p] = c * akp - s * akq; A[k][q] = s * akp + c * akq; }
+      for (let k = 0; k < n; k++) { const apk = A[p][k], aqk = A[q][k];
+        A[p][k] = c * apk - s * aqk; A[q][k] = s * apk + c * aqk; }
+      for (let k = 0; k < n; k++) { const vkp = V[k][p], vkq = V[k][q];
+        V[k][p] = c * vkp - s * vkq; V[k][q] = s * vkp + c * vkq; }
+    }
+  }
+  const idx = [...Array(n).keys()].sort((a, b) => A[a][a] - A[b][b]);
+  return {val: idx.map(i => A[i][i]), vec: V.map(r => idx.map(i => r[i]))};
+};
+G.pinv = (A, rcond = 1e-10) => {   // pseudo-inverse of a symmetric matrix
+  const {val, vec} = G.symEig(A), mx = Math.max(...val.map(Math.abs)), n = A.length;
+  const R = G.zeros(n, n);
+  val.forEach((l, k) => { if (Math.abs(l) > rcond * mx)
+    for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) R[i][j] += vec[i][k] * vec[j][k] / l; });
+  return R;
+};
+// ---------- geodesy (WGS 84) ----------
+G.A = 6378137.0; G.F = 1 / 298.257223563; G.E2 = G.F * (2 - G.F);
+G.C = 299792458.0; G.RAD = Math.PI / 180;
+G.geodetic = (X, Y, Z) => {
+  const lon = Math.atan2(Y, X), p = Math.hypot(X, Y);
+  let lat = Math.atan2(Z, p * (1 - G.E2)), h = 0;
+  for (let i = 0; i < 6; i++) {
+    const N = G.A / Math.sqrt(1 - G.E2 * Math.sin(lat) ** 2);
+    h = p / Math.cos(lat) - N;
+    lat = Math.atan2(Z, p * (1 - G.E2 * N / (N + h)));
+  }
+  return [lat, lon, h];
+};
+G.toENU = (lat, lon) => {
+  const sp = Math.sin(lat), cp = Math.cos(lat), sl = Math.sin(lon), cl = Math.cos(lon);
+  return [[-sl, cl, 0], [-sp * cl, -sp * sl, cp], [cp * cl, cp * sl, sp]];
+};
+G.enuAt = X => G.toENU(...G.geodetic(...X).slice(0, 2));
+G.xyz = (latDeg, lonDeg, h = 0) => {
+  const la = latDeg * G.RAD, lo = lonDeg * G.RAD, N = G.A / Math.sqrt(1 - G.E2 * Math.sin(la) ** 2);
+  return [(N + h) * Math.cos(la) * Math.cos(lo), (N + h) * Math.cos(la) * Math.sin(lo), (N * (1 - G.E2) + h) * Math.sin(la)];
+};
+G.cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+// ---------- statistics ----------
+G.lgamma = x => { const c = [76.18009172947146, -86.50532032941677, 24.01409824083091,
+  -1.231739572450155, 0.1208650973866179e-2, -0.5395239384953e-5];
+  let y = x, t = x + 5.5; t -= (x + 0.5) * Math.log(t); let s = 1.000000000190015;
+  for (const ci of c) s += ci / ++y; return -t + Math.log(2.5066282746310005 * s / x); };
+G.gammaP = (a, x) => {           // regularised lower incomplete gamma
+  if (x <= 0) return 0;
+  if (x < a + 1) { let s = 1 / a, d = s, ap = a;
+    for (let n = 0; n < 500; n++) { d *= x / ++ap; s += d; if (Math.abs(d) < Math.abs(s) * 1e-15) break; }
+    return s * Math.exp(-x + a * Math.log(x) - G.lgamma(a)); }
+  let b = x + 1 - a, c = 1e300, d = 1 / b, h = d;
+  for (let i = 1; i < 500; i++) { const an = -i * (i - a); b += 2; d = an * d + b; if (Math.abs(d) < 1e-300) d = 1e-300;
+    c = b + an / c; if (Math.abs(c) < 1e-300) c = 1e-300; d = 1 / d; const del = d * c; h *= del; if (Math.abs(del - 1) < 1e-15) break; }
+  return 1 - Math.exp(-x + a * Math.log(x) - G.lgamma(a)) * h;
+};
+G.betaI = (a, b, x) => {         // regularised incomplete beta
+  if (x <= 0) return 0; if (x >= 1) return 1;
+  const bt = Math.exp(G.lgamma(a + b) - G.lgamma(a) - G.lgamma(b) + a * Math.log(x) + b * Math.log(1 - x));
+  const cf = (a, b, x) => { let c = 1, d = 1 - (a + b) * x / (a + 1); if (Math.abs(d) < 1e-300) d = 1e-300; d = 1 / d; let h = d;
+    for (let m = 1; m < 500; m++) { const m2 = 2 * m; let aa = m * (b - m) * x / ((a + m2 - 1) * (a + m2));
+      d = 1 + aa * d; if (Math.abs(d) < 1e-300) d = 1e-300; c = 1 + aa / c; if (Math.abs(c) < 1e-300) c = 1e-300; d = 1 / d; h *= d * c;
+      aa = -(a + m) * (a + b + m) * x / ((a + m2) * (a + m2 + 1));
+      d = 1 + aa * d; if (Math.abs(d) < 1e-300) d = 1e-300; c = 1 + aa / c; if (Math.abs(c) < 1e-300) c = 1e-300; d = 1 / d;
+      const del = d * c; h *= del; if (Math.abs(del - 1) < 1e-15) break; } return h; };
+  return x < (a + 1) / (a + b + 2) ? bt * cf(a, b, x) / a : 1 - bt * cf(b, a, 1 - x) / b;
+};
+G.bisect = (f, p, lo, hi) => { for (let i = 0; i < 200; i++) { const m = (lo + hi) / 2; if (f(m) < p) lo = m; else hi = m; } return (lo + hi) / 2; };
+G.normCdf = x => 0.5 * (1 + Math.sign(x) * G.gammaP(0.5, x * x / 2));
+G.normPpf = p => G.bisect(G.normCdf, p, -40, 40);
+G.chi2Cdf = (x, f) => G.gammaP(f / 2, x / 2);
+G.chi2Ppf = (p, f) => G.bisect(x => G.chi2Cdf(x, f), p, 0, 10 * f + 200);
+G.fCdf = (x, d1, d2) => G.betaI(d1 / 2, d2 / 2, d1 * x / (d1 * x + d2));
+G.fPpf = (p, d1, d2) => G.bisect(x => G.fCdf(x, d1, d2), p, 0, 1e4);
+G.mean = a => a.reduce((s, v) => s + v, 0) / a.length;
+G.std = (a, ddof = 0) => { const m = G.mean(a); return Math.sqrt(a.reduce((s, v) => s + (v - m) ** 2, 0) / (a.length - ddof)); };
+// ---------- seeded random numbers ----------
+G.rng = seed => { let s = seed >>> 0; const u = () => { s += 0x6D2B79F5; let t = s;
+    t = Math.imul(t ^ t >>> 15, t | 1); t ^= t + Math.imul(t ^ t >>> 7, t | 61); return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+  let spare = null;
+  const n = (m = 0, sd = 1) => { if (spare !== null) { const v = spare; spare = null; return m + sd * v; }
+    let a, b, r; do { a = 2 * u() - 1; b = 2 * u() - 1; r = a * a + b * b; } while (r >= 1 || r === 0);
+    const f = Math.sqrt(-2 * Math.log(r) / r); spare = b * f; return m + sd * a * f; };
+  return {u, n};
+};
+// ---------- FFT (radix 2, complex in place) ----------
+G.fft = (re, im, inverse = false) => {
+  const n = re.length;
+  for (let i = 1, j = 0; i < n; i++) { let bit = n >> 1; for (; j & bit; bit >>= 1) j ^= bit; j ^= bit;
+    if (i < j) { [re[i], re[j]] = [re[j], re[i]]; [im[i], im[j]] = [im[j], im[i]]; } }
+  for (let len = 2; len <= n; len <<= 1) { const ang = 2 * Math.PI / len * (inverse ? 1 : -1);
+    const wr = Math.cos(ang), wi = Math.sin(ang);
+    for (let i = 0; i < n; i += len) { let cr = 1, ci = 0;
+      for (let k = 0; k < len / 2; k++) { const a = i + k, b = a + len / 2;
+        const tr = re[b] * cr - im[b] * ci, ti = re[b] * ci + im[b] * cr;
+        re[b] = re[a] - tr; im[b] = im[a] - ti; re[a] += tr; im[a] += ti;
+        const nr = cr * wr - ci * wi; ci = cr * wi + ci * wr; cr = nr; } } }
+  if (inverse) for (let i = 0; i < n; i++) { re[i] /= n; im[i] /= n; }
+};
+// ---------- formatting ----------
+G.f = (x, d = 2, w = 0) => { let s = (x === null || x === undefined || !isFinite(x)) ? "–" : (Math.abs(x) < 0.5 * 10 ** -d ? 0 : x).toFixed(d);
+  if (s === "-0" || /^-0\.0*$/.test(s)) s = s.slice(1); return w ? s.padStart(w) : s; };
+G.sgn = (x, d = 1) => (x >= 0 ? "+" : "−") + Math.abs(x).toFixed(d);
+// ---------- user interface helpers (browser only) ----------
+G.$ = id => document.getElementById(id);
+G.num = id => { const v = parseFloat(G.$(id).value); return isFinite(v) ? v : NaN; };
+G.table = (head, rows, opts = {}) => {
+  const cls = opts.cls ? ` class="${opts.cls}"` : "";
+  let h = `<table${cls}><thead><tr>${head.map(c => `<th>${c}</th>`).join("")}</tr></thead><tbody>`;
+  for (const r of rows) h += `<tr${r.flag ? ' class="flag"' : ""}>${(r.cells || r).map(c => `<td>${c}</td>`).join("")}</tr>`;
+  return h + "</tbody></table>";
+};
+G.PAL = ["#1f4e79", "#b03a2e", "#2e7d32", "#c77700", "#6a1b9a", "#555555", "#00838f", "#ad1457"];
+G.plot = (canvas, cfg) => {
+  const dpr = window.devicePixelRatio || 1, W = canvas.clientWidth, H = canvas.clientHeight;
+  canvas.width = W * dpr; canvas.height = H * dpr;
+  const c = canvas.getContext("2d"); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W, H);
+  const L = 58, R = 14, T = cfg.title ? 26 : 12, B = 42, pw = W - L - R, ph = H - T - B;
+  let xs = [], ys = [];
+  for (const s of cfg.series) { s.x.forEach((v, i) => { if (isFinite(v) && isFinite(s.y[i])) { xs.push(v); ys.push(s.y[i]); } }); }
+  (cfg.hlines || []).forEach(h => ys.push(h.y)); (cfg.vlines || []).forEach(v => xs.push(v.x));
+  let [x0, x1] = cfg.xlim || [Math.min(...xs), Math.max(...xs)], [y0, y1] = cfg.ylim || [Math.min(...ys), Math.max(...ys)];
+  if (cfg.ylog) { y0 = Math.log10(y0); y1 = Math.log10(y1); }
+  if (x1 === x0) { x0 -= 1; x1 += 1; } if (y1 === y0) { y0 -= 1; y1 += 1; }
+  if (!cfg.ylim) { const py = (y1 - y0) * 0.06; y0 -= py; y1 += py; }
+  const X = v => L + (v - x0) / (x1 - x0) * pw, Y = v => T + ph - ((cfg.ylog ? Math.log10(v) : v) - y0) / (y1 - y0) * ph;
+  const css = getComputedStyle(document.body), fg = css.getPropertyValue("--fg") || "#222", grid = css.getPropertyValue("--grid") || "#ddd";
+  c.font = "12px system-ui, sans-serif"; c.strokeStyle = grid; c.fillStyle = fg; c.lineWidth = 1;
+  const ticks = (a, b, n) => { const step0 = (b - a) / n, mag = 10 ** Math.floor(Math.log10(step0)), r = step0 / mag;
+    const step = (r < 1.5 ? 1 : r < 3.5 ? 2 : r < 7.5 ? 5 : 10) * mag, out = [];
+    for (let v = Math.ceil(a / step) * step; v <= b + 1e-9 * step; v += step) out.push(+v.toPrecision(12)); return out; };
+  for (const t of ticks(x0, x1, Math.max(3, Math.floor(pw / 80)))) { c.beginPath(); c.moveTo(X(t), T); c.lineTo(X(t), T + ph); c.stroke();
+    c.textAlign = "center"; c.fillText(String(t), X(t), T + ph + 16); }
+  for (const t of ticks(y0, y1, Math.max(3, Math.floor(ph / 50)))) { const yy = T + ph - (t - y0) / (y1 - y0) * ph;
+    c.beginPath(); c.moveTo(L, yy); c.lineTo(L + pw, yy); c.stroke(); c.textAlign = "right";
+    c.fillText(cfg.ylog ? "1e" + t : String(t), L - 6, yy + 4); }
+  c.strokeStyle = fg; c.strokeRect(L, T, pw, ph);
+  c.textAlign = "center"; if (cfg.xlabel) c.fillText(cfg.xlabel, L + pw / 2, H - 8);
+  if (cfg.title) { c.font = "bold 13px system-ui, sans-serif"; c.fillText(cfg.title, L + pw / 2, 16); c.font = "12px system-ui, sans-serif"; }
+  if (cfg.ylabel) { c.save(); c.translate(14, T + ph / 2); c.rotate(-Math.PI / 2); c.fillText(cfg.ylabel, 0, 0); c.restore(); }
+  c.save(); c.beginPath(); c.rect(L, T, pw, ph); c.clip();
+  (cfg.bands || []).forEach(b => { c.fillStyle = b.color; c.globalAlpha = 0.12; c.fillRect(L, Y(b.hi), pw, Y(b.lo) - Y(b.hi)); c.globalAlpha = 1; });
+  (cfg.hlines || []).forEach(h => { c.strokeStyle = h.color || fg; c.setLineDash(h.dash || [5, 4]); c.beginPath(); c.moveTo(L, Y(h.y)); c.lineTo(L + pw, Y(h.y)); c.stroke(); c.setLineDash([]); });
+  (cfg.vlines || []).forEach(v => { c.strokeStyle = v.color || fg; c.setLineDash(v.dash || [5, 4]); c.beginPath(); c.moveTo(X(v.x), T); c.lineTo(X(v.x), T + ph); c.stroke(); c.setLineDash([]); });
+  cfg.series.forEach((s, k) => { const col = s.color || G.PAL[k % G.PAL.length]; c.strokeStyle = col; c.fillStyle = col; c.lineWidth = s.width || 1.6;
+    if (s.type === "bar") { const bw = pw / s.x.length * 0.6; s.x.forEach((v, i) => c.fillRect(X(v) - bw / 2, Y(Math.max(0, s.y[i])), bw, Math.abs(Y(s.y[i]) - Y(0)))); }
+    else if (s.type === "dot") { const r = s.r || 2; s.x.forEach((v, i) => { if (isFinite(s.y[i])) { c.beginPath(); c.arc(X(v), Y(s.y[i]), r, 0, 7); c.fill(); } }); }
+    else { if (s.dash) c.setLineDash(s.dash); c.beginPath(); let pen = false;
+      s.x.forEach((v, i) => { if (!isFinite(s.y[i])) { pen = false; return; } pen ? c.lineTo(X(v), Y(s.y[i])) : c.moveTo(X(v), Y(s.y[i])); pen = true; });
+      c.stroke(); c.setLineDash([]); if (s.marker) s.x.forEach((v, i) => { c.beginPath(); c.arc(X(v), Y(s.y[i]), 3, 0, 7); c.fill(); }); } });
+  c.restore();
+  const named = cfg.series.filter(s => s.name);
+  if (named.length) { let lx = L + 8, ly = T + 14; c.textAlign = "left";
+    named.forEach(s => { const k = cfg.series.indexOf(s), col = s.color || G.PAL[k % G.PAL.length];
+      c.fillStyle = col; c.fillRect(lx, ly - 8, 14, 4); c.fillStyle = fg; c.fillText(s.name, lx + 20, ly - 3); ly += 16; }); }
+  return {X, Y, ctx: c};
+};
+if (typeof module !== "undefined") module.exports = G;
+// tabs: buttons with data-pane="id"; panes have class "pane"
+G.tabs = () => { const bs = document.querySelectorAll(".tabs button");
+  bs.forEach(b => b.onclick = () => { bs.forEach(x => x.classList.toggle("on", x === b));
+    document.querySelectorAll(".pane").forEach(p => p.style.display = p.id === b.dataset.pane ? "" : "none");
+    window.dispatchEvent(new Event("resize")); });
+  if (bs.length) bs[0].click(); };
+G.skyplot = (canvas, sats) => {   // sats: [{name, az, el, used}]
+  const dpr = window.devicePixelRatio || 1, W = canvas.clientWidth, H = canvas.clientHeight;
+  canvas.width = W * dpr; canvas.height = H * dpr; const c = canvas.getContext("2d"); c.setTransform(dpr, 0, 0, dpr, 0, 0);
+  c.clearRect(0, 0, W, H); const css = getComputedStyle(document.body), fg = css.getPropertyValue("--fg"), grid = css.getPropertyValue("--grid");
+  const cx = W / 2, cy = H / 2, R = Math.min(W, H) / 2 - 22; c.strokeStyle = grid; c.fillStyle = fg; c.font = "12px system-ui"; c.textAlign = "center";
+  for (const e of [0, 30, 60]) { c.beginPath(); c.arc(cx, cy, R * (90 - e) / 90, 0, 7); c.stroke(); c.fillText(e + "°", cx + 4, cy - R * (90 - e) / 90 + 12); }
+  for (let a = 0; a < 360; a += 30) { const t = a * G.RAD; c.beginPath(); c.moveTo(cx, cy); c.lineTo(cx + R * Math.sin(t), cy - R * Math.cos(t)); c.stroke(); }
+  [["N", 0], ["E", 90], ["S", 180], ["W", 270]].forEach(([s, a]) => c.fillText(s, cx + (R + 12) * Math.sin(a * G.RAD), cy - (R + 12) * Math.cos(a * G.RAD) + 4));
+  for (const s of sats) { if (s.el < 0) continue; const r = R * (90 - s.el) / 90, t = s.az * G.RAD, x = cx + r * Math.sin(t), y = cy - r * Math.cos(t);
+    c.fillStyle = s.used ? G.PAL[0] : "#999"; c.beginPath(); c.arc(x, y, 6, 0, 7); c.fill(); c.fillStyle = fg; c.fillText(s.name, x, y - 9); }
+};
+// ---------- GNSS vector network adjustment ----------
+G.vec = rows => rows.map(r => ({session: r[0], from: r[1], to: r[2], d: r.slice(3, 6), C: [[r[6], r[7], r[8]], [r[7], r[9], r[10]], [r[8], r[10], r[11]]].map(x => x.map(v => v * 1e-6))}));
+G.adjust = (vectors, fixed, scale = 1) => {
+  const names = [...new Set(vectors.flatMap(v => [v.from, v.to]))].filter(n => !(n in fixed)).sort();
+  const col = {}; names.forEach((n, i) => col[n] = 3 * i);
+  const m = vectors.length, u = 3 * names.length, A = G.zeros(3 * m, u), l = new Array(3 * m).fill(0), P = G.zeros(3 * m, 3 * m);
+  vectors.forEach((v, k) => {
+    for (let i = 0; i < 3; i++) l[3 * k + i] = v.d[i];
+    for (const [end, sg] of [["to", 1], ["from", -1]]) {
+      if (v[end] in fixed) for (let i = 0; i < 3; i++) l[3 * k + i] -= sg * fixed[v[end]][i];
+      else for (let i = 0; i < 3; i++) A[3 * k + i][col[v[end]] + i] = sg;
+    }
+    const Wk = G.inv(G.sc(v.C, scale)); for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) P[3 * k + i][3 * k + j] = Wk[i][j];
+  });
+  const At = G.T(A), N = G.mul(G.mul(At, P), A), Qx = G.inv(N), x = G.mv(Qx, G.mv(At, G.mv(P, l)));
+  const res = G.vsub(G.mv(A, x), l), dof = 3 * m - u, coords = Object.assign({}, fixed);
+  names.forEach(n => coords[n] = x.slice(col[n], col[n] + 3));
+  const Pinv = G.zeros(3 * m, 3 * m); vectors.forEach((v, k) => { const Ck = G.sc(v.C, scale); for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) Pinv[3 * k + i][3 * k + j] = Ck[i][j]; });
+  const Qv = G.sub(Pinv, G.mul(G.mul(A, Qx), At));
+  return {coords, Qx, col, v: res, A, P, s0sq: G.dot(res, G.mv(P, res)) / dof, dof, Qv, names};
+};
+G.globalTest = (r, alpha = 0.05) => [r.s0sq, G.chi2Ppf(alpha / 2, r.dof) / r.dof, G.chi2Ppf(1 - alpha / 2, r.dof) / r.dof];
+
+const STA12 = {"P1":{"X":[-1522656.8378,6191980.7766,147720.0543],"N":9.7,"xi":2.1,"eta":-4.1},"G2":{"X":[-1523161.2836,6191853.487,148030.9727],"N":9.7073,"xi":2.1,"eta":-4.1},"T1":{"X":[-1522828.606,6191926.0398,148140.3695],"N":9.6994,"xi":2.1,"eta":-4.1},"T2":{"X":[-1523101.8995,6191864.3336,148280.3479],"N":9.7036,"xi":2.1,"eta":-4.1}};
+const OBS12 = [["dir","P1","G2",21.99853256,3.0],["zen","P1","G2",89.6251302,3.0],["dist","P1","G2",605.41209552,1.91],["dir","P1","T1",345.99875946,3.0],["zen","P1","T1",90.25320145,3.0],["dist","P1","T1",456.952314,1.69],["dir","P1","T2",2.20047004,3.0],["zen","P1","T2",89.52882071,3.0],["dist","P1","T2",724.73758614,2.09],["dir","G2","P1",27.2989211,3.0],["zen","G2","P1",90.38060219,3.0],["dist","G2","P1",605.41162668,1.91],["dir","G2","T1",76.02747496,3.0],["zen","G2","T1",90.9623007,3.0],["dist","G2","T1",357.40325538,1.54],["dir","G2","T2",134.60484987,3.0],["zen","G2","T2",89.5548753,3.0],["dist","G2","T2",257.11055505,1.39],["dir","T1","P1",107.79858002,3.0],["zen","T1","P1",89.7515466,3.0],["dist","T1","P1",456.9554547,1.69],["dir","T1","T2",328.03489052,3.0],["zen","T1","T2",88.53814942,3.0],["dist","T1","T2",313.1541528,1.47],["dir","T1","G2",12.52776621,3.0],["zen","T1","G2",89.04078723,3.0],["dist","T1","G2",357.40421324,1.54],["lev","P1","T1",-1.9998924,0.34],["lev","T1","T2",7.99622883,0.28],["lev","T2","G2",-2.00450931,0.25],["lev","G2","P1",-3.9920592,0.39]];
+const VEC12 = [[1,"P1","G2",-504.179,-127.3402,310.0054,1.781,-1.571,-0.309,7.81,0.087,1.4],[2,"P1","G2",-504.178,-127.3372,310.0083,1.781,-1.571,-0.309,7.81,0.087,1.4]];
+
+
+
+const RHO = 206264.806, GROUPS = ["gnss", "dir", "zen", "dist", "lev"];
+function astro(st, X, useDef) { let [lat, lon] = G.geodetic(...X);
+  if (useDef) { lat += st.xi / 3600 * G.RAD; lon += st.eta / 3600 * G.RAD / Math.cos(lat); } return G.toENU(lat, lon); }
+function modelVals(p, obs, vecs, sta, useDef) {
+  const out = [];
+  for (const o of obs) { const [t, a, b] = o, Xa = p.X[a], Xb = p.X[b], d = G.vsub(Xb, Xa);
+    if (t === "lev") { out.push((G.geodetic(...Xb)[2] - sta[b].N) - (G.geodetic(...Xa)[2] - sta[a].N)); continue; }
+    const [e, n, u] = G.mv(astro(sta[a], Xa, useDef), d), s = G.norm(d);
+    out.push(t === "dist" ? s * (1 + p.k) : t === "zen" ? Math.acos(u / s) : Math.atan2(e, n) - p.om[a]); }
+  for (const v of vecs) out.push(...G.vsub(p.X[v.to], p.X[v.from]));
+  return out;
+}
+function adjust12(obs, vecs, sta, held, sigma2, useDef = true, iters = 6) {
+  const free = Object.keys(sta).filter(s => !held.includes(s)), setups = [...new Set(obs.filter(o => o[0] === "dir").map(o => o[1]))].sort();
+  const nu = 3 * free.length + setups.length + 1, l = [], vr = [], grp = [];
+  for (const o of obs) { if (o[0] === "dir" || o[0] === "zen") { l.push(o[3] * G.RAD); vr.push((o[4] / RHO) ** 2); } else { l.push(o[3]); vr.push((o[4] / 1000) ** 2); } grp.push(o[0]); }
+  const nt = l.length, nv = 3 * vecs.length, C = G.zeros(nt + nv, nt + nv);
+  for (let i = 0; i < nt; i++) C[i][i] = sigma2[grp[i]] * vr[i];
+  vecs.forEach((v, i) => { for (let a = 0; a < 3; a++) for (let b = 0; b < 3; b++) C[nt + 3 * i + a][nt + 3 * i + b] = sigma2.gnss * v.C[a][b]; });
+  for (const v of vecs) l.push(...v.d); for (let i = 0; i < nv; i++) grp.push("gnss");
+  const P = G.inv(C);
+  const unpack = x => { const X = {}; held.forEach(s => X[s] = sta[s].X); free.forEach((s, i) => X[s] = x.slice(3 * i, 3 * i + 3));
+    const om = {}; setups.forEach((s, j) => om[s] = x[3 * free.length + j]); return {X, om, k: x[nu - 1]}; };
+  const resid = x => { const f = modelVals(unpack(x), obs, vecs, sta, useDef), r = f.map((v, i) => v - l[i]);
+    obs.forEach((o, i) => { if (o[0] === "dir") r[i] = ((r[i] + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI; }); return r; };
+  let x = free.flatMap(s => sta[s].X).concat(new Array(setups.length + 1).fill(0));
+  setups.forEach((s, j) => { const r = resid(x), i = obs.findIndex(o => o[1] === s && o[0] === "dir"); x[3 * free.length + j] = -r[i]; });
+  let A, N;
+  for (let it = 0; it < iters; it++) {
+    const r0 = resid(x); A = G.zeros(l.length, nu);
+    for (let j = 0; j < nu; j++) { const dx = j < 3 * free.length ? 1e-4 : 1e-8, x1 = x.slice(); x1[j] += dx; const r1 = resid(x1); for (let i = 0; i < l.length; i++) A[i][j] = (r1[i] - r0[i]) / dx; }
+    const AtP = G.mul(G.T(A), P); N = G.mul(AtP, A); x = G.vsub(x, G.solve(N, G.mv(AtP, r0)));
+  }
+  const v = resid(x), Qx = G.inv(N), RR = G.sub(G.eye(l.length), G.mul(G.mul(A, Qx), G.mul(G.T(A), P)));
+  const comp = {}; for (const g of GROUPS) { const idx = grp.map((gg, i) => gg === g ? i : -1).filter(i => i >= 0); let q = 0, r = 0;
+    for (const i of idx) { r += RR[i][i]; for (const j of idx) q += v[i] * P[i][j] * v[j]; } comp[g] = [q, r]; }
+  const dof = l.length - nu;
+  return {p: unpack(x), Qx, free, v, s0sq: G.dot(v, G.mv(P, v)) / dof, dof, comp, nu};
+}
+function prep(s) { const sta = JSON.parse(JSON.stringify(STA12)); for (const k in sta) { sta[k].xi = s.xi; sta[k].eta = s.eta; }
+  const obs = OBS12.map(o => { const q = o.slice(); if (q[0] === "dir") q[4] = s.sd; if (q[0] === "zen") q[4] = s.sz; if (q[0] === "lev") q[4] = q[4] / 0.5 * s.sl; return q; });
+  const vecs = G.vec(VEC12).map(v => ({...v, C: G.sc(v.C, s.sg)})); return {sta, obs, vecs}; }
+function report(res, sta) {
+  const X1 = res.p.X.P1, R0 = G.enuAt(X1), s = Math.sqrt(res.s0sq);
+  return {scale: res.p.k * 1e6, ssc: s * Math.sqrt(res.Qx[res.nu - 1][res.nu - 1]) * 1e6, s0sq: res.s0sq, dof: res.dof,
+    rows: res.free.map((st, i) => { const X = res.p.X[st], enu = G.mv(R0, G.vsub(X, X1)), Q = G.mul(G.mul(R0, G.block(res.Qx, 3 * i, 3 * i, 3, 3)), G.T(R0));
+      const h = G.geodetic(...X)[2]; return [st, enu[0], enu[1], h, h - sta[st].N, ...G.diag(Q).map(q => 1000 * s * Math.sqrt(q))]; })};
+}
+function compute(s) {
+  const {sta, obs, vecs} = prep(s), held = ["P1"], one = {gnss: 1, dir: 1, zen: 1, dist: 1, lev: 1};
+  const first = adjust12(obs, vecs, sta, held, one); let sigma2 = {...one}, final = first; const hist = [];
+  if (s.vce) for (let it = 0; it < 8; it++) { const res = adjust12(obs, vecs, sta, held, sigma2), ratio = {};
+    for (const g of GROUPS) ratio[g] = res.comp[g][1] >= s.minr ? res.comp[g][0] / res.comp[g][1] : 1;
+    hist.push([it, res.s0sq, ...GROUPS.map(g => sigma2[g] * ratio[g])]); for (const g of GROUPS) sigma2[g] *= ratio[g]; final = res; }
+  const flat = adjust12(obs, vecs, sta, held, sigma2, false), trig = obs.filter(o => o[0] !== "lev");
+  const wd = adjust12(trig, vecs, sta, held, sigma2), nd = adjust12(trig, vecs, sta, held, sigma2, false);
+  const dh = nd.free.map(st => [st, (G.geodetic(...nd.p.X[st])[2] - G.geodetic(...wd.p.X[st])[2]) * 1000]);
+  return {first: report(first, sta), comp: first.comp, hist, sigma2, final: report(final, sta), flat: flat.s0sq, dh, s};
+}
+function UI() {
+  window.reset = () => { [["sd", 3], ["sz", 3], ["sl", 0.5], ["sg", 1], ["xi", 2.1], ["eta", -4.1], ["minr", 3]].forEach(([k, v]) => G.$(k).value = v); G.$("vce").value = "1"; run(); };
+  const rep = r => `<div>s₀² = <b>${G.f(r.s0sq, 2)}</b> (dof ${r.dof}); EDM scale <b>${G.f(r.scale, 1)} ± ${G.f(r.ssc, 1)} ppm</b></div>` +
+    G.table(["Station", "E (m)", "N (m)", "h (m)", "H (m)", "sE (mm)", "sN (mm)", "sU (mm)"], r.rows.map(x => [x[0], G.f(x[1], 4), G.f(x[2], 4), G.f(x[3], 4), G.f(x[4], 4), G.f(x[5], 1), G.f(x[6], 1), G.f(x[7], 1)]))
+    + '<div class="note">E and N relative to P1 (held), in its local frame.</div>';
+  window.run = () => {
+    const s = {sd: G.num("sd"), sz: G.num("sz"), sl: G.num("sl"), sg: G.num("sg"), xi: G.num("xi"), eta: G.num("eta"), vce: G.$("vce").value === "1", minr: G.num("minr")};
+    G.$("o1").innerHTML = "Computing…"; setTimeout(() => {
+      const r = compute(s);
+      G.$("o1").innerHTML = rep(r.first) + "<h3>Groups</h3>" + G.table(["Group", "v′Pv", "Redundancy", "Factor"], GROUPS.map(g => [g, G.f(r.comp[g][0], 2), G.f(r.comp[g][1], 2), G.f(r.comp[g][0] / r.comp[g][1], 2)]));
+      if (s.vce) { const sq = Math.sqrt;
+        G.$("o2").innerHTML = G.table(["Round", "s₀²", ...GROUPS], r.hist.map(h => [h[0], G.f(h[1], 2), ...h.slice(2).map(v => G.f(v, 3))])) +
+          `<div>Corrected a priori standard deviations: directions ${G.f(s.sd, 1)} → <b>${G.f(s.sd * sq(r.sigma2.dir), 1)}″</b>, zenith angles ${G.f(s.sz, 1)} → <b>${G.f(s.sz * sq(r.sigma2.zen), 1)}″</b>,
+          levelling ${G.f(s.sl, 1)} → <b>${G.f(s.sl * sq(r.sigma2.lev), 1)} mm/√km</b>, GNSS covariance × <b>${G.f(s.sg * r.sigma2.gnss, 2)}</b>.</div>
+          <div class="note">A group with redundancy below ${s.minr} keeps factor 1 (not estimated).</div>`;
+      } else G.$("o2").innerHTML = '<div class="note">Variance component estimation is off.</div>';
+      G.$("o3").innerHTML = rep(r.final);
+      G.$("o4").innerHTML = `<div>With the same weights and ξ = η = 0: s₀² = <b>${G.f(r.flat, 2)}</b></div><h3>Levelling left out: change in h when the deflection is ignored</h3>` +
+        G.table(["Station", "Δh (mm)"], r.dh.map(([st, v]) => [st, G.f(v, 1)]));
+    }, 20);
+  };
+  run();
+}
+
+if (typeof document !== 'undefined') window.addEventListener('DOMContentLoaded', UI);
+
+</script>
+</body>
+</html>

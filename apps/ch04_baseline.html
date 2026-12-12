@@ -1,0 +1,458 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Double Differences, Ambiguities and Cycle Slips – GNSSapps</title>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--fg:#1d2430;--muted:#5b6575;--line:#d9dee6;--grid:#e6e9ee;--acc:#1f4e79;--acc2:#b03a2e;--flag:#fde8e4;--ok:#2e7d32}
+@media (prefers-color-scheme:dark){:root{--bg:#14181f;--card:#1c222b;--fg:#e4e8ee;--muted:#9aa4b2;--line:#343c48;--grid:#2a313c;--acc:#7fb2e5;--acc2:#ef8a7a;--flag:#4a2622;--ok:#81c784}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{background:var(--acc);color:#fff;padding:14px 20px}
+@media (prefers-color-scheme:dark){header{background:#16365a}}
+header a{color:#fff;opacity:.85;text-decoration:none;font-size:13px}
+header .book{font-size:13px;opacity:.85}
+header h1{margin:4px 0 2px;font-size:22px;font-weight:650}
+header p{margin:0;font-size:14px;opacity:.92;max-width:900px}
+main{max-width:1180px;margin:0 auto;padding:16px}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+.tabs button{border:1px solid var(--line);background:var(--card);color:var(--fg);padding:7px 14px;border-radius:7px;cursor:pointer;font:inherit}
+.tabs button.on{background:var(--acc);color:#fff;border-color:var(--acc)}
+@media (prefers-color-scheme:dark){.tabs button.on{color:#14181f}}
+.grid{display:grid;grid-template-columns:330px 1fr;gap:16px;align-items:start}
+@media (max-width:860px){.grid{grid-template-columns:1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin-bottom:16px}
+.card h2{font-size:16px;margin:0 0 10px;color:var(--acc)}
+.card h3{font-size:14px;margin:14px 0 6px}
+label.f{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:6px 0;font-size:14px}
+label.f input,label.f select{width:120px;padding:4px 6px;border:1px solid var(--line);border-radius:5px;background:var(--bg);color:var(--fg);font:inherit;text-align:right}
+label.f select{text-align:left}
+.hint{font-size:12.5px;color:var(--muted);margin:2px 0 8px}
+.btns{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+.btns button{padding:7px 14px;border-radius:7px;border:1px solid var(--acc);background:var(--acc);color:#fff;cursor:pointer;font:inherit}
+.btns button.alt{background:transparent;color:var(--acc)}
+@media (prefers-color-scheme:dark){.btns button{color:#14181f}.btns button.alt{color:var(--acc)}}
+table{border-collapse:collapse;width:100%;font-size:13.5px;margin:4px 0 8px;font-variant-numeric:tabular-nums}
+th,td{padding:4px 7px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+th{color:var(--muted);font-weight:600}
+tr.flag td{background:var(--flag)}
+.scroll{overflow-x:auto}
+textarea{width:100%;font:12px/1.35 ui-monospace,Consolas,monospace;background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:6px;padding:6px}
+.res{font-size:14px}
+.big{font-size:20px;font-weight:650}
+.kv{display:grid;grid-template-columns:auto auto;gap:2px 14px;font-variant-numeric:tabular-nums}
+.kv div:nth-child(odd){color:var(--muted)}
+canvas{width:100%;height:300px;display:block}
+canvas.tall{height:380px}
+.ok{color:var(--ok);font-weight:600}.bad{color:var(--acc2);font-weight:600}
+.note{font-size:13px;color:var(--muted)}
+footer{max-width:1180px;margin:0 auto;padding:6px 16px 26px;font-size:12.5px;color:var(--muted)}
+input[type=checkbox]{width:auto}
+</style>
+</head>
+<body>
+<header>
+<a href="../index.html">← All apps</a> · <span class="book">GNSS for Practising Surveyors · Chapter 4</span>
+<h1>Double Differences, Ambiguities and Cycle Slips</h1>
+<p>A short baseline from double-differenced code and phase: the float solution, the integer search with its ratio test, the fixed solution, and the detection of a cycle slip with triple differences.</p>
+</header>
+<main id="app">
+
+<div class="tabs"><button data-pane="p1">Float and fixed baseline</button><button data-pane="p2">Cycle slip</button></div>
+<div id="p1" class="pane"><div class="grid"><div>
+<div class="card"><h2>Inputs</h2>
+<label class="f">Epochs used (1–30)<input id="ep" value="10"></label>
+<label class="f">Code noise σ (m)<input id="sp" value="0.30"></label>
+<label class="f">Phase noise σ (m)<input id="sl" value="0.003"></label>
+<label class="f">Search width (cycles)<input id="wd" value="2"></label>
+<label class="f">Ratio threshold<input id="rt" value="3"></label>
+<div class="hint">30-second epochs. Reference satellite G21 (the highest). The true baseline is 853.214 m east, −664.857 m north, 14.632 m up.</div>
+<div class="btns"><button onclick="run1()">Compute</button><button class="alt" onclick="reset1()">Book example</button></div></div>
+</div><div>
+<div class="card"><h2>Float solution</h2><div id="flt"></div></div>
+<div class="card"><h2>Ambiguities</h2><div id="amb"></div></div>
+<div class="card"><h2>Fixed solution</h2><div id="fix"></div></div>
+</div></div></div>
+<div id="p2" class="pane"><div class="grid"><div>
+<div class="card"><h2>Inputs</h2>
+<label class="f">Satellite with the slip<select id="ss"></select></label>
+<label class="f">Slip (cycles)<input id="sn" value="4"></label>
+<label class="f">From epoch<input id="se" value="18"></label>
+<div class="hint">The slip is added to the rover phase. Triple differences remove the ambiguities, so a slip stands out as a jump of a whole number of cycles between two epochs.</div>
+<div class="btns"><button onclick="run2()">Compute</button><button class="alt" onclick="reset2()">Book example</button></div></div>
+</div><div>
+<div class="card"><h2>Triple differences, observed minus computed (cycles)</h2><div class="scroll" id="tri"></div></div>
+<div class="card"><h2>Triple differences over the session</h2><canvas id="cv2"></canvas></div>
+</div></div></div>
+
+</main>
+<footer>All data in this app are simulated, and all coordinates, velocities and parameters are illustrative; they must not be used in survey work. The app is a teaching tool: verify any result independently before relying on it. Works offline once downloaded. © 2026 Yam Khoon Tor. All rights reserved.</footer>
+<script>
+/* GNSSapps common library: matrices, geodesy, statistics, random numbers, plots.
+   (c) 2026 Yam Khoon Tor. Companion apps of "GNSS for Practising Surveyors". */
+"use strict";
+const G = {};
+// ---------- matrices (arrays of rows) ----------
+G.zeros = (r, c) => Array.from({length: r}, () => new Array(c).fill(0));
+G.eye = n => { const A = G.zeros(n, n); for (let i = 0; i < n; i++) A[i][i] = 1; return A; };
+G.T = A => A[0].map((_, j) => A.map(r => r[j]));
+G.mul = (A, B) => {
+  const n = A.length, m = B[0].length, k = B.length, C = G.zeros(n, m);
+  for (let i = 0; i < n; i++) { const Ai = A[i], Ci = C[i];
+    for (let p = 0; p < k; p++) { const a = Ai[p]; if (a === 0) continue; const Bp = B[p];
+      for (let j = 0; j < m; j++) Ci[j] += a * Bp[j]; } }
+  return C;
+};
+G.mv = (A, x) => A.map(r => r.reduce((s, a, j) => s + a * x[j], 0));
+G.dot = (a, b) => a.reduce((s, v, i) => s + v * b[i], 0);
+G.add = (A, B) => A.map((r, i) => r.map((v, j) => v + B[i][j]));
+G.sub = (A, B) => A.map((r, i) => r.map((v, j) => v - B[i][j]));
+G.sc = (A, s) => A.map(r => r.map(v => v * s));
+G.vadd = (a, b) => a.map((v, i) => v + b[i]);
+G.vsub = (a, b) => a.map((v, i) => v - b[i]);
+G.vsc = (a, s) => a.map(v => v * s);
+G.norm = a => Math.sqrt(G.dot(a, a));
+G.diag = A => A.map((r, i) => r[i]);
+G.trace = A => A.reduce((s, r, i) => s + r[i], 0);
+G.copy = A => A.map(r => r.slice());
+G.inv = A0 => {
+  const n = A0.length, A = G.copy(A0), I = G.eye(n);
+  for (let c = 0; c < n; c++) {
+    let p = c; for (let r = c + 1; r < n; r++) if (Math.abs(A[r][c]) > Math.abs(A[p][c])) p = r;
+    if (Math.abs(A[p][c]) < 1e-300) throw new Error("singular matrix");
+    [A[c], A[p]] = [A[p], A[c]]; [I[c], I[p]] = [I[p], I[c]];
+    const d = A[c][c];
+    for (let j = 0; j < n; j++) { A[c][j] /= d; I[c][j] /= d; }
+    for (let r = 0; r < n; r++) if (r !== c) { const f = A[r][c]; if (f === 0) continue;
+      for (let j = 0; j < n; j++) { A[r][j] -= f * A[c][j]; I[r][j] -= f * I[c][j]; } }
+  }
+  return I;
+};
+G.solve = (A, b) => G.mv(G.inv(A), b);
+G.block = (A, r0, c0, nr, nc) => A.slice(r0, r0 + nr).map(r => r.slice(c0, c0 + nc));
+// symmetric eigen-decomposition by Jacobi rotations: {val, vec (columns)}
+G.symEig = A0 => {
+  const n = A0.length, A = G.copy(A0), V = G.eye(n);
+  for (let sweep = 0; sweep < 100; sweep++) {
+    let off = 0; for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) off += A[i][j] ** 2;
+    if (off < 1e-30 * (1 + G.trace(A.map(r => r.map(v => v * v))))) break;
+    for (let p = 0; p < n; p++) for (let q = p + 1; q < n; q++) {
+      if (Math.abs(A[p][q]) < 1e-300) continue;
+      const th = (A[q][q] - A[p][p]) / (2 * A[p][q]);
+      const t = Math.sign(th || 1) / (Math.abs(th) + Math.sqrt(th * th + 1));
+      const c = 1 / Math.sqrt(t * t + 1), s = t * c;
+      for (let k = 0; k < n; k++) { const akp = A[k][p], akq = A[k][q];
+        A[k][p] = c * akp - s * akq; A[k][q] = s * akp + c * akq; }
+      for (let k = 0; k < n; k++) { const apk = A[p][k], aqk = A[q][k];
+        A[p][k] = c * apk - s * aqk; A[q][k] = s * apk + c * aqk; }
+      for (let k = 0; k < n; k++) { const vkp = V[k][p], vkq = V[k][q];
+        V[k][p] = c * vkp - s * vkq; V[k][q] = s * vkp + c * vkq; }
+    }
+  }
+  const idx = [...Array(n).keys()].sort((a, b) => A[a][a] - A[b][b]);
+  return {val: idx.map(i => A[i][i]), vec: V.map(r => idx.map(i => r[i]))};
+};
+G.pinv = (A, rcond = 1e-10) => {   // pseudo-inverse of a symmetric matrix
+  const {val, vec} = G.symEig(A), mx = Math.max(...val.map(Math.abs)), n = A.length;
+  const R = G.zeros(n, n);
+  val.forEach((l, k) => { if (Math.abs(l) > rcond * mx)
+    for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) R[i][j] += vec[i][k] * vec[j][k] / l; });
+  return R;
+};
+// ---------- geodesy (WGS 84) ----------
+G.A = 6378137.0; G.F = 1 / 298.257223563; G.E2 = G.F * (2 - G.F);
+G.C = 299792458.0; G.RAD = Math.PI / 180;
+G.geodetic = (X, Y, Z) => {
+  const lon = Math.atan2(Y, X), p = Math.hypot(X, Y);
+  let lat = Math.atan2(Z, p * (1 - G.E2)), h = 0;
+  for (let i = 0; i < 6; i++) {
+    const N = G.A / Math.sqrt(1 - G.E2 * Math.sin(lat) ** 2);
+    h = p / Math.cos(lat) - N;
+    lat = Math.atan2(Z, p * (1 - G.E2 * N / (N + h)));
+  }
+  return [lat, lon, h];
+};
+G.toENU = (lat, lon) => {
+  const sp = Math.sin(lat), cp = Math.cos(lat), sl = Math.sin(lon), cl = Math.cos(lon);
+  return [[-sl, cl, 0], [-sp * cl, -sp * sl, cp], [cp * cl, cp * sl, sp]];
+};
+G.enuAt = X => G.toENU(...G.geodetic(...X).slice(0, 2));
+G.xyz = (latDeg, lonDeg, h = 0) => {
+  const la = latDeg * G.RAD, lo = lonDeg * G.RAD, N = G.A / Math.sqrt(1 - G.E2 * Math.sin(la) ** 2);
+  return [(N + h) * Math.cos(la) * Math.cos(lo), (N + h) * Math.cos(la) * Math.sin(lo), (N * (1 - G.E2) + h) * Math.sin(la)];
+};
+G.cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+// ---------- statistics ----------
+G.lgamma = x => { const c = [76.18009172947146, -86.50532032941677, 24.01409824083091,
+  -1.231739572450155, 0.1208650973866179e-2, -0.5395239384953e-5];
+  let y = x, t = x + 5.5; t -= (x + 0.5) * Math.log(t); let s = 1.000000000190015;
+  for (const ci of c) s += ci / ++y; return -t + Math.log(2.5066282746310005 * s / x); };
+G.gammaP = (a, x) => {           // regularised lower incomplete gamma
+  if (x <= 0) return 0;
+  if (x < a + 1) { let s = 1 / a, d = s, ap = a;
+    for (let n = 0; n < 500; n++) { d *= x / ++ap; s += d; if (Math.abs(d) < Math.abs(s) * 1e-15) break; }
+    return s * Math.exp(-x + a * Math.log(x) - G.lgamma(a)); }
+  let b = x + 1 - a, c = 1e300, d = 1 / b, h = d;
+  for (let i = 1; i < 500; i++) { const an = -i * (i - a); b += 2; d = an * d + b; if (Math.abs(d) < 1e-300) d = 1e-300;
+    c = b + an / c; if (Math.abs(c) < 1e-300) c = 1e-300; d = 1 / d; const del = d * c; h *= del; if (Math.abs(del - 1) < 1e-15) break; }
+  return 1 - Math.exp(-x + a * Math.log(x) - G.lgamma(a)) * h;
+};
+G.betaI = (a, b, x) => {         // regularised incomplete beta
+  if (x <= 0) return 0; if (x >= 1) return 1;
+  const bt = Math.exp(G.lgamma(a + b) - G.lgamma(a) - G.lgamma(b) + a * Math.log(x) + b * Math.log(1 - x));
+  const cf = (a, b, x) => { let c = 1, d = 1 - (a + b) * x / (a + 1); if (Math.abs(d) < 1e-300) d = 1e-300; d = 1 / d; let h = d;
+    for (let m = 1; m < 500; m++) { const m2 = 2 * m; let aa = m * (b - m) * x / ((a + m2 - 1) * (a + m2));
+      d = 1 + aa * d; if (Math.abs(d) < 1e-300) d = 1e-300; c = 1 + aa / c; if (Math.abs(c) < 1e-300) c = 1e-300; d = 1 / d; h *= d * c;
+      aa = -(a + m) * (a + b + m) * x / ((a + m2) * (a + m2 + 1));
+      d = 1 + aa * d; if (Math.abs(d) < 1e-300) d = 1e-300; c = 1 + aa / c; if (Math.abs(c) < 1e-300) c = 1e-300; d = 1 / d;
+      const del = d * c; h *= del; if (Math.abs(del - 1) < 1e-15) break; } return h; };
+  return x < (a + 1) / (a + b + 2) ? bt * cf(a, b, x) / a : 1 - bt * cf(b, a, 1 - x) / b;
+};
+G.bisect = (f, p, lo, hi) => { for (let i = 0; i < 200; i++) { const m = (lo + hi) / 2; if (f(m) < p) lo = m; else hi = m; } return (lo + hi) / 2; };
+G.normCdf = x => 0.5 * (1 + Math.sign(x) * G.gammaP(0.5, x * x / 2));
+G.normPpf = p => G.bisect(G.normCdf, p, -40, 40);
+G.chi2Cdf = (x, f) => G.gammaP(f / 2, x / 2);
+G.chi2Ppf = (p, f) => G.bisect(x => G.chi2Cdf(x, f), p, 0, 10 * f + 200);
+G.fCdf = (x, d1, d2) => G.betaI(d1 / 2, d2 / 2, d1 * x / (d1 * x + d2));
+G.fPpf = (p, d1, d2) => G.bisect(x => G.fCdf(x, d1, d2), p, 0, 1e4);
+G.mean = a => a.reduce((s, v) => s + v, 0) / a.length;
+G.std = (a, ddof = 0) => { const m = G.mean(a); return Math.sqrt(a.reduce((s, v) => s + (v - m) ** 2, 0) / (a.length - ddof)); };
+// ---------- seeded random numbers ----------
+G.rng = seed => { let s = seed >>> 0; const u = () => { s += 0x6D2B79F5; let t = s;
+    t = Math.imul(t ^ t >>> 15, t | 1); t ^= t + Math.imul(t ^ t >>> 7, t | 61); return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+  let spare = null;
+  const n = (m = 0, sd = 1) => { if (spare !== null) { const v = spare; spare = null; return m + sd * v; }
+    let a, b, r; do { a = 2 * u() - 1; b = 2 * u() - 1; r = a * a + b * b; } while (r >= 1 || r === 0);
+    const f = Math.sqrt(-2 * Math.log(r) / r); spare = b * f; return m + sd * a * f; };
+  return {u, n};
+};
+// ---------- FFT (radix 2, complex in place) ----------
+G.fft = (re, im, inverse = false) => {
+  const n = re.length;
+  for (let i = 1, j = 0; i < n; i++) { let bit = n >> 1; for (; j & bit; bit >>= 1) j ^= bit; j ^= bit;
+    if (i < j) { [re[i], re[j]] = [re[j], re[i]]; [im[i], im[j]] = [im[j], im[i]]; } }
+  for (let len = 2; len <= n; len <<= 1) { const ang = 2 * Math.PI / len * (inverse ? 1 : -1);
+    const wr = Math.cos(ang), wi = Math.sin(ang);
+    for (let i = 0; i < n; i += len) { let cr = 1, ci = 0;
+      for (let k = 0; k < len / 2; k++) { const a = i + k, b = a + len / 2;
+        const tr = re[b] * cr - im[b] * ci, ti = re[b] * ci + im[b] * cr;
+        re[b] = re[a] - tr; im[b] = im[a] - ti; re[a] += tr; im[a] += ti;
+        const nr = cr * wr - ci * wi; ci = cr * wi + ci * wr; cr = nr; } } }
+  if (inverse) for (let i = 0; i < n; i++) { re[i] /= n; im[i] /= n; }
+};
+// ---------- formatting ----------
+G.f = (x, d = 2, w = 0) => { let s = (x === null || x === undefined || !isFinite(x)) ? "–" : (Math.abs(x) < 0.5 * 10 ** -d ? 0 : x).toFixed(d);
+  if (s === "-0" || /^-0\.0*$/.test(s)) s = s.slice(1); return w ? s.padStart(w) : s; };
+G.sgn = (x, d = 1) => (x >= 0 ? "+" : "−") + Math.abs(x).toFixed(d);
+// ---------- user interface helpers (browser only) ----------
+G.$ = id => document.getElementById(id);
+G.num = id => { const v = parseFloat(G.$(id).value); return isFinite(v) ? v : NaN; };
+G.table = (head, rows, opts = {}) => {
+  const cls = opts.cls ? ` class="${opts.cls}"` : "";
+  let h = `<table${cls}><thead><tr>${head.map(c => `<th>${c}</th>`).join("")}</tr></thead><tbody>`;
+  for (const r of rows) h += `<tr${r.flag ? ' class="flag"' : ""}>${(r.cells || r).map(c => `<td>${c}</td>`).join("")}</tr>`;
+  return h + "</tbody></table>";
+};
+G.PAL = ["#1f4e79", "#b03a2e", "#2e7d32", "#c77700", "#6a1b9a", "#555555", "#00838f", "#ad1457"];
+G.plot = (canvas, cfg) => {
+  const dpr = window.devicePixelRatio || 1, W = canvas.clientWidth, H = canvas.clientHeight;
+  canvas.width = W * dpr; canvas.height = H * dpr;
+  const c = canvas.getContext("2d"); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W, H);
+  const L = 58, R = 14, T = cfg.title ? 26 : 12, B = 42, pw = W - L - R, ph = H - T - B;
+  let xs = [], ys = [];
+  for (const s of cfg.series) { s.x.forEach((v, i) => { if (isFinite(v) && isFinite(s.y[i])) { xs.push(v); ys.push(s.y[i]); } }); }
+  (cfg.hlines || []).forEach(h => ys.push(h.y)); (cfg.vlines || []).forEach(v => xs.push(v.x));
+  let [x0, x1] = cfg.xlim || [Math.min(...xs), Math.max(...xs)], [y0, y1] = cfg.ylim || [Math.min(...ys), Math.max(...ys)];
+  if (cfg.ylog) { y0 = Math.log10(y0); y1 = Math.log10(y1); }
+  if (x1 === x0) { x0 -= 1; x1 += 1; } if (y1 === y0) { y0 -= 1; y1 += 1; }
+  if (!cfg.ylim) { const py = (y1 - y0) * 0.06; y0 -= py; y1 += py; }
+  const X = v => L + (v - x0) / (x1 - x0) * pw, Y = v => T + ph - ((cfg.ylog ? Math.log10(v) : v) - y0) / (y1 - y0) * ph;
+  const css = getComputedStyle(document.body), fg = css.getPropertyValue("--fg") || "#222", grid = css.getPropertyValue("--grid") || "#ddd";
+  c.font = "12px system-ui, sans-serif"; c.strokeStyle = grid; c.fillStyle = fg; c.lineWidth = 1;
+  const ticks = (a, b, n) => { const step0 = (b - a) / n, mag = 10 ** Math.floor(Math.log10(step0)), r = step0 / mag;
+    const step = (r < 1.5 ? 1 : r < 3.5 ? 2 : r < 7.5 ? 5 : 10) * mag, out = [];
+    for (let v = Math.ceil(a / step) * step; v <= b + 1e-9 * step; v += step) out.push(+v.toPrecision(12)); return out; };
+  for (const t of ticks(x0, x1, Math.max(3, Math.floor(pw / 80)))) { c.beginPath(); c.moveTo(X(t), T); c.lineTo(X(t), T + ph); c.stroke();
+    c.textAlign = "center"; c.fillText(String(t), X(t), T + ph + 16); }
+  for (const t of ticks(y0, y1, Math.max(3, Math.floor(ph / 50)))) { const yy = T + ph - (t - y0) / (y1 - y0) * ph;
+    c.beginPath(); c.moveTo(L, yy); c.lineTo(L + pw, yy); c.stroke(); c.textAlign = "right";
+    c.fillText(cfg.ylog ? "1e" + t : String(t), L - 6, yy + 4); }
+  c.strokeStyle = fg; c.strokeRect(L, T, pw, ph);
+  c.textAlign = "center"; if (cfg.xlabel) c.fillText(cfg.xlabel, L + pw / 2, H - 8);
+  if (cfg.title) { c.font = "bold 13px system-ui, sans-serif"; c.fillText(cfg.title, L + pw / 2, 16); c.font = "12px system-ui, sans-serif"; }
+  if (cfg.ylabel) { c.save(); c.translate(14, T + ph / 2); c.rotate(-Math.PI / 2); c.fillText(cfg.ylabel, 0, 0); c.restore(); }
+  c.save(); c.beginPath(); c.rect(L, T, pw, ph); c.clip();
+  (cfg.bands || []).forEach(b => { c.fillStyle = b.color; c.globalAlpha = 0.12; c.fillRect(L, Y(b.hi), pw, Y(b.lo) - Y(b.hi)); c.globalAlpha = 1; });
+  (cfg.hlines || []).forEach(h => { c.strokeStyle = h.color || fg; c.setLineDash(h.dash || [5, 4]); c.beginPath(); c.moveTo(L, Y(h.y)); c.lineTo(L + pw, Y(h.y)); c.stroke(); c.setLineDash([]); });
+  (cfg.vlines || []).forEach(v => { c.strokeStyle = v.color || fg; c.setLineDash(v.dash || [5, 4]); c.beginPath(); c.moveTo(X(v.x), T); c.lineTo(X(v.x), T + ph); c.stroke(); c.setLineDash([]); });
+  cfg.series.forEach((s, k) => { const col = s.color || G.PAL[k % G.PAL.length]; c.strokeStyle = col; c.fillStyle = col; c.lineWidth = s.width || 1.6;
+    if (s.type === "bar") { const bw = pw / s.x.length * 0.6; s.x.forEach((v, i) => c.fillRect(X(v) - bw / 2, Y(Math.max(0, s.y[i])), bw, Math.abs(Y(s.y[i]) - Y(0)))); }
+    else if (s.type === "dot") { const r = s.r || 2; s.x.forEach((v, i) => { if (isFinite(s.y[i])) { c.beginPath(); c.arc(X(v), Y(s.y[i]), r, 0, 7); c.fill(); } }); }
+    else { if (s.dash) c.setLineDash(s.dash); c.beginPath(); let pen = false;
+      s.x.forEach((v, i) => { if (!isFinite(s.y[i])) { pen = false; return; } pen ? c.lineTo(X(v), Y(s.y[i])) : c.moveTo(X(v), Y(s.y[i])); pen = true; });
+      c.stroke(); c.setLineDash([]); if (s.marker) s.x.forEach((v, i) => { c.beginPath(); c.arc(X(v), Y(s.y[i]), 3, 0, 7); c.fill(); }); } });
+  c.restore();
+  const named = cfg.series.filter(s => s.name);
+  if (named.length) { let lx = L + 8, ly = T + 14; c.textAlign = "left";
+    named.forEach(s => { const k = cfg.series.indexOf(s), col = s.color || G.PAL[k % G.PAL.length];
+      c.fillStyle = col; c.fillRect(lx, ly - 8, 14, 4); c.fillStyle = fg; c.fillText(s.name, lx + 20, ly - 3); ly += 16; }); }
+  return {X, Y, ctx: c};
+};
+if (typeof module !== "undefined") module.exports = G;
+// tabs: buttons with data-pane="id"; panes have class "pane"
+G.tabs = () => { const bs = document.querySelectorAll(".tabs button");
+  bs.forEach(b => b.onclick = () => { bs.forEach(x => x.classList.toggle("on", x === b));
+    document.querySelectorAll(".pane").forEach(p => p.style.display = p.id === b.dataset.pane ? "" : "none");
+    window.dispatchEvent(new Event("resize")); });
+  if (bs.length) bs[0].click(); };
+G.skyplot = (canvas, sats) => {   // sats: [{name, az, el, used}]
+  const dpr = window.devicePixelRatio || 1, W = canvas.clientWidth, H = canvas.clientHeight;
+  canvas.width = W * dpr; canvas.height = H * dpr; const c = canvas.getContext("2d"); c.setTransform(dpr, 0, 0, dpr, 0, 0);
+  c.clearRect(0, 0, W, H); const css = getComputedStyle(document.body), fg = css.getPropertyValue("--fg"), grid = css.getPropertyValue("--grid");
+  const cx = W / 2, cy = H / 2, R = Math.min(W, H) / 2 - 22; c.strokeStyle = grid; c.fillStyle = fg; c.font = "12px system-ui"; c.textAlign = "center";
+  for (const e of [0, 30, 60]) { c.beginPath(); c.arc(cx, cy, R * (90 - e) / 90, 0, 7); c.stroke(); c.fillText(e + "°", cx + 4, cy - R * (90 - e) / 90 + 12); }
+  for (let a = 0; a < 360; a += 30) { const t = a * G.RAD; c.beginPath(); c.moveTo(cx, cy); c.lineTo(cx + R * Math.sin(t), cy - R * Math.cos(t)); c.stroke(); }
+  [["N", 0], ["E", 90], ["S", 180], ["W", 270]].forEach(([s, a]) => c.fillText(s, cx + (R + 12) * Math.sin(a * G.RAD), cy - (R + 12) * Math.cos(a * G.RAD) + 4));
+  for (const s of sats) { if (s.el < 0) continue; const r = R * (90 - s.el) / 90, t = s.az * G.RAD, x = cx + r * Math.sin(t), y = cy - r * Math.cos(t);
+    c.fillStyle = s.used ? G.PAL[0] : "#999"; c.beginPath(); c.arc(x, y, 6, 0, 7); c.fill(); c.fillStyle = fg; c.fillText(s.name, x, y - 9); }
+};
+// ---------- GNSS vector network adjustment ----------
+G.vec = rows => rows.map(r => ({session: r[0], from: r[1], to: r[2], d: r.slice(3, 6), C: [[r[6], r[7], r[8]], [r[7], r[9], r[10]], [r[8], r[10], r[11]]].map(x => x.map(v => v * 1e-6))}));
+G.adjust = (vectors, fixed, scale = 1) => {
+  const names = [...new Set(vectors.flatMap(v => [v.from, v.to]))].filter(n => !(n in fixed)).sort();
+  const col = {}; names.forEach((n, i) => col[n] = 3 * i);
+  const m = vectors.length, u = 3 * names.length, A = G.zeros(3 * m, u), l = new Array(3 * m).fill(0), P = G.zeros(3 * m, 3 * m);
+  vectors.forEach((v, k) => {
+    for (let i = 0; i < 3; i++) l[3 * k + i] = v.d[i];
+    for (const [end, sg] of [["to", 1], ["from", -1]]) {
+      if (v[end] in fixed) for (let i = 0; i < 3; i++) l[3 * k + i] -= sg * fixed[v[end]][i];
+      else for (let i = 0; i < 3; i++) A[3 * k + i][col[v[end]] + i] = sg;
+    }
+    const Wk = G.inv(G.sc(v.C, scale)); for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) P[3 * k + i][3 * k + j] = Wk[i][j];
+  });
+  const At = G.T(A), N = G.mul(G.mul(At, P), A), Qx = G.inv(N), x = G.mv(Qx, G.mv(At, G.mv(P, l)));
+  const res = G.vsub(G.mv(A, x), l), dof = 3 * m - u, coords = Object.assign({}, fixed);
+  names.forEach(n => coords[n] = x.slice(col[n], col[n] + 3));
+  const Pinv = G.zeros(3 * m, 3 * m); vectors.forEach((v, k) => { const Ck = G.sc(v.C, scale); for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) Pinv[3 * k + i][3 * k + j] = Ck[i][j]; });
+  const Qv = G.sub(Pinv, G.mul(G.mul(A, Qx), At));
+  return {coords, Qx, col, v: res, A, P, s0sq: G.dot(res, G.mv(P, res)) / dof, dof, Qv, names};
+};
+G.globalTest = (r, alpha = 0.05) => [r.s0sq, G.chi2Ppf(alpha / 2, r.dof) / r.dof, G.chi2Ppf(1 - alpha / 2, r.dof) / r.dof];
+
+const OBS4 = [[1,"G05",-9856175.542,22800157.193,9404373.219,20891393.799,109803062.308,20747595.255,108995741.001],[1,"G07",9110335.567,21746188.427,12228600.686,22431521.048,117913783.156,22288497.591,117123027.686],[1,"G13",-14369006.359,19723437.494,-10485765.097,21562231.336,113340719.308,21417612.181,112558818.239],[1,"G15",3493958.532,16982997.767,-20119732.618,23547905.936,123745854.722,23403691.13,122969746.157],[1,"G18",-24681167.289,7567385.051,6245659.671,24081279.93,126583066.316,23936751.883,125778448.468],[1,"G21",434470.852,26528546.972,-1216976.025,20577964.284,108175964.253,20434273.449,107392920.485],[1,"G30",-22638444.294,12257344.918,-6533906.604,23019767.225,121007201.283,22874951.473,120232718.433],[2,"G05",-9858836.176,22763443.771,9490130.501,20901554.88,109856457.792,20757708.055,109048888.467],[2,"G07",9104464.674,21792798.122,12149743.743,22418761.823,117846733.175,22275687.402,117055708.808],[2,"G13",-14405464.577,19741058.111,-10402250.477,21554005.388,113297492.818,21409338.171,112515337.294],[2,"G15",3422535.16,16954788.565,-20155768.35,23550947.842,123761839.883,23406680.338,122985451.877],[2,"G18",-24663485.438,7549247.348,6336793.394,24086543.055,126610724.079,23941968.677,125805862.77],[2,"G21",425700.19,26524158.683,-1312015.828,20579340.492,108183194.855,20435596.185,107399872.825],[2,"G30",-22664479.359,12257333.963,-6443038.066,23017475.802,120995160.129,22872612.658,120220425.68],[3,"G05",-9861516.548,22726415.126,9575706.077,20911805.37,109910319.97,20767910.657,109102502.652],[3,"G07",9098666.332,21839120.377,12070654.172,22406081.324,117780097.098,22262956.115,116988803.864],[3,"G13",-14441639.095,19758554.119,-10318536.688,21545830.797,113254537.4,21401114.875,112472127.462],[3,"G15",3350939.366,16926648.748,-20191418.165,23553957.714,123777655.531,23409637.283,123000988.015],[3,"G18",-24645529.158,7530923.267,6427805.788,24091871.232,126638724.001,23947250.517,125833619.304],[3,"G21",416903.465,26519427.909,-1407030.511,20580817.216,108190957.971,20437020.088,107407357.609],[3,"G30",-22690189.123,12257260.178,-6352046.165,23015222.637,120983316.207,22870310.642,120208330.278],[4,"G05",-9864217.997,22689071.88,9661098.309,20922142.98,109964646.773,20778201.546,109156581.307],[4,"G07",9092939.365,21885154.212,11991333.488,22393480.37,117713876.736,22250303.471,116922314.523],[4,"G13",-14477529.941,19775924.027,-10234625.331,21537709.044,113211855.63,21392945.109,112429191.402],[4,"G15",3279172.483,16898579.473,-20226681.379,23556934.663,123793300.547,23412560.591,123016353.521],[4,"G18",-24627299.526,7512411.872,6518695.11,24097264.855,126667066.955,23952598.127,125861718.876],[4,"G21",408079.306,26514354.837,-1502018.253,20582395.995,108199252.6,20438545.383,107415373.884],[4,"G30",-22715573.496,12257122.142,-6260932.642,23013006.374,120971671.658,22868047.528,120196434.267],[5,"G05",-9866941.859,22651414.662,9746305.563,20932569.088,110019436.055,20788580.736,109211122.397],[5,"G07",9087282.592,21930898.657,11911783.207,22380958.12,117648073.647,22237730.44,116856242.397],[5,"G13",-14513137.156,19793166.344,-10150518.015,21529639.867,113169450.148,21384826.716,112386531.626],[5,"G15",3207235.854,16870581.887,-20261557.318,23559879.038,123808773.768,23415452.242,123031547.35],[5,"G18",-24608797.623,7493712.235,6609459.621,24102724.152,126695753.574,23958010.369,125890162.173],[5,"G21",399226.342,26508939.663,-1596977.236,20584074.961,108208077.624,20440172.196,107423920.592],[5,"G30",-22740632.397,12256918.431,-6169699.243,23010829.043,120960228.575,22865821.248,120184739.863],[6,"G05",-9869689.468,22613444.117,9831326.207,20943082.522,110074685.601,20799046.956,109266123.741],[6,"G07",9081694.825,21976352.75,11832004.855,22368515.912,117582689.464,22225236.45,116790589.115],[6,"G13",-14548460.79,19810279.58,-10066216.349,21521623.519,113127323.585,21376762.214,112344150.939],[6,"G15",3135130.828,16842657.133,-20296045.314,23562789.816,123824074.237,23418310.132,123046568.351],[6,"G18",-24590024.542,7474823.437,6700097.581,24108248.179,126724784.613,23963488.28,125918949.892],[6,"G21",390343.203,26503182.592,-1691905.643,20585855.515,108217432.085,20441899.531,107432996.66],[6,"G30",-22765365.756,12256647.627,-6078347.714,23008689.64,120948989.177,22863635.096,120173249.245],[7,"G05",-9872462.153,22575160.894,9916158.612,20953683.658,110130393.279,20809600.461,109321583.199],[7,"G07",9076174.872,22021515.54,11751999.958,22356153.918,117517725.828,22212823.136,116725356.322],[7,"G13",-14583500.902,19827262.251,-9981721.948,21513659.958,113085478.434,21368751.11,112302051.786],[7,"G15",3062858.761,16814806.346,-20330144.706,23565668.935,123839200.767,23421135.401,123061415.537],[7,"G18",-24570981.382,7455744.564,6790607.257,24113838.588,126754160.683,23969032.358,125948082.703],[7,"G21",381428.523,26497083.842,-1786801.655,20587736.424,108227314.819,20443726.57,107442600.96],[7,"G30",-22789773.516,12256308.306,-5986879.805,23006590.278,120937955.59,22861487.559,120161964.507],[8,"G05",-9875261.242,22536565.658,10000801.155,20964371.109,110186557.012,20820241.079,109377498.531],[8,"G07",9070721.537,22066386.082,11671770.049,22343871.476,117453184.316,22200490.571,116660545.583],[8,"G13",-14618257.566,19844112.872,-9897036.429,21505751.702,113043917.441,21360793.967,112260236.872],[8,"G15",2990421.018,16787030.652,-20363854.842,23568514.588,123854152.33,23423927.61,123076087.76],[8,"G18",-24551669.25,7436474.711,6880986.914,24119494.362,126783882.56,23974641.972,125977561.289],[8,"G21",372480.934,26490643.643,-1881663.455,20589717.038,108237724.713,20445654.618,107452732.531],[8,"G30",-22813855.628,12255899.051,-5895297.266,23004530.579,120927130.039,22859379.453,120150887.861],[9,"G05",-9878088.057,22497659.08,10085252.215,20975144.952,110243174.498,20830966.969,109433867.55],[9,"G07",9065333.616,22110963.445,11591316.663,22331670.762,117389066.493,22188237.746,116596158.479],[9,"G13",-14652730.861,19860829.96,-9812161.414,21497897.607,113002643.071,21352891.25,112218708.668],[9,"G15",2917818.97,16759331.174,-20397175.075,23571326.395,123868927.996,23426686.515,123090584.078],[9,"G18",-24532089.26,7417012.981,6971234.823,24125216.59,126813950.849,23980317.371,126007386.328],[9,"G21",363499.072,26483862.233,-1976489.228,20591798.474,108248660.708,20447683.288,107463390.081],[9,"G30",-22837612.055,12255418.441,-5803601.851,23002510.375,120916514.535,22857311.703,120140021.397],[10,"G05",-9880943.919,22458441.844,10169510.175,20986005.772,110300243.522,20841780.188,109490688.062],[10,"G07",9060009.901,22155246.704,11510641.34,22319549.785,117325373.923,22176065.903,116532196.582],[10,"G13",-14686920.882,19877412.036,-9727098.528,21490097.737,112961658.036,21345043.967,112177469.857],[10,"G15",2845053.995,16731709.025,-20430104.769,23574104.478,123883526.578,23429410.856,123104903.415],[10,"G18",-24512242.536,7397358.483,7061349.255,24131004.626,126844366.176,23986058.971,126037558.457],[10,"G21",354481.573,26476739.863,-2071277.158,20593978.545,108260121.586,20449811.059,107474572.501],[10,"G30",-22861042.773,12254865.059,-5711795.316,23000530.797,120906111.347,22855284.586,120129367.307],[11,"G05",-9883830.145,22418914.642,10253573.422,20996950.74,110357761.848,20852678.206,109547957.87],[11,"G07",9054749.182,22199234.946,11429745.626,22307510.3,117262108.146,22163976.052,116468661.381],[11,"G13",-14720827.73,19893857.622,-9641849.399,21482354.215,112920964.832,21337252.115,112136523.027],[11,"G15",2772127.479,16704165.311,-20462643.292,23576848.494,123897947.136,23432102.147,123119044.746],[11,"G18",-24492130.208,7377510.335,7151328.485,24136858.155,126875129.202,23991866.48,126068078.23],[11,"G21",345427.076,26469276.794,-2166025.429,20596259.559,108272106.187,20452038.349,107486278.64],[11,"G30",-22884147.765,12254237.487,-5619879.419,22998591.911,120895922.447,22853297.379,120118927.646],[12,"G05",-9886748.047,22379078.179,10337440.347,21007980.619,110415727.289,20863661.41,109605674.657],[12,"G07",9049550.241,22242927.264,11348631.069,22295553.496,117199270.721,22151966.451,116405554.488],[12,"G13",-14754451.52,19910165.245,-9556415.66,21474666.41,112880566.05,21329516.367,112095870.726],[12,"G15",2699040.815,16676701.131,-20494790.022,23579558.173,123912188.698,23434758.979,123133007.083],[12,"G18",-24471753.414,7357467.664,7241170.791,24142778.797,126906240.475,23997740.591,126098946.394],[12,"G21",336334.22,26461473.298,-2260732.228,20598639.57,108284613.337,20454365.82,107498507.29],[12,"G30",-22906927.028,12253534.31,-5527855.919,22996694.149,120885950.124,22851352.342,120108704.562],[13,"G05",-9889698.936,22338933.167,10421109.342,21019095.739,110474137.503,20874729.386,109663836.232],[13,"G07",9044411.854,22286322.766,11267299.223,22283677.727,117136863.088,22140039.484,116342877.318],[13,"G13",-14787792.374,19926333.431,-9470798.947,21467035.783,112840464.297,21321836.543,112055515.547],[13,"G15",2625795.403,16649317.578,-20526544.344,23582234.085,123926250.214,23437381.651,123146789.405],[13,"G18",-24451113.299,7337229.6,7330874.451,24148765.9,126937700.646,24003681.367,126130163.404],[13,"G21",327201.648,26453329.658,-2355395.741,20601117.793,108297641.706,20456791.915,107511257.169],[13,"G30",-22929380.568,12252754.112,-5435726.578,22994838.057,120876196.362,22849447.962,120098700.188],[14,"G05",-9892684.117,22298480.33,10504578.807,21030294.619,110532990.303,20885880.776,109722440.235],[14,"G07",9039332.797,22329420.564,11185751.645,22271883.556,117074886.8,22128194.561,116280631.441],[14,"G13",-14820850.428,19942360.711,-9385000.898,21459461.359,112800662.095,21314213.817,112015459.975],[14,"G15",2552392.65,16622015.736,-20557905.648,23584875.937,123940130.775,23439970.013,123160390.779],[14,"G18",-24430211.017,7316795.287,7420437.749,24154818.231,126969510.265,24009688.42,126161729.879],[14,"G21",318028.003,26444846.168,-2450014.156,20603696.916,108311190.091,20459316.877,107524527.08],[14,"G30",-22951508.404,12251895.479,-5343493.161,22993024.31,120866663.381,22847586.997,120088916.611],[15,"G05",-9895704.893,22257720.403,10587847.144,21041578.314,110592283.344,20897116.686,109781484.436],[15,"G07",9034311.837,22372219.783,11103989.895,22260172.481,117013343.278,22116432.269,116218818.322],[15,"G13",-14853625.827,19958245.617,-9299023.158,21451944.337,112761162.085,21306649.711,111975706.723],[15,"G15",2478833.97,16594796.683,-20588873.335,23587482.444,123953829.297,23442524.208,123173810.237],[15,"G18",-24409047.728,7296163.873,7509858.969,24160937.813,127001669.878,24015761.969,126193646.372],[15,"G21",308811.93,26436023.131,-2544585.661,20606373.781,108325257.295,20461941.177,107538315.759],[15,"G30",-22973310.563,12250956.999,-5251157.433,22991252.662,120857353.221,22845766.994,120079356.029],[16,"G05",-9898762.562,22216654.129,10670912.757,21052944.66,110652014.293,20908436.234,109840966.516],[16,"G07",9029347.738,22414719.558,11022015.541,22248543.497,116952234.02,22104751.757,116157439.331],[16,"G13",-14886118.726,19973986.685,-9212867.37,21444485.973,112721966.735,21299142.34,111936258.217],[16,"G15",2405120.784,16567661.489,-20619446.811,23590054.021,123967344.934,23445042.514,123187046.76],[16,"G18",-24387624.601,7275334.514,7599136.4,24167124.744,127034180.041,24021901.919,126225913.429],[16,"G21",299552.076,26426860.865,-2639108.445,20609148.894,108339841.945,20464663.106,107552621.82],[16,"G30",-22994787.085,12249937.261,-5158721.163,22989523.562,120848267.99,22843990.668,120070020.41],[17,"G05",-9901858.419,22175282.261,10753774.057,21064393.815,110712180.948,20919838.339,109900884.129],[17,"G07",9024439.259,22456919.031,10939830.15,22236997.925,116891560.463,22093154.449,116096495.998],[17,"G13",-14918329.291,19989582.453,-9126535.187,21437085.785,112683078.646,21291694.447,111897117.046],[17,"G15",2331254.52,16540611.216,-20649625.492,23592591.801,123980676.701,23447526.78,123200099.508],[17,"G18",-24365942.811,7254306.376,7688268.333,24173378.619,127067041.261,24028109.648,126258531.591],[17,"G21",290247.093,26417359.694,-2733580.699,20612022.634,108354942.73,20467484.233,107567444.049],[17,"G30",-23015938.019,12248834.854,-5066186.12,22987837.703,120839409.778,22842257.873,120060911.923],[18,"G05",-9904993.756,22133605.565,10836429.457,21075925.942,110772780.801,20931322.533,109961234.962],[18,"G07",9019585.155,22498817.356,10857435.297,22225534.818,116831323.995,22081640.517,116035989.695],[18,"G13",-14950257.699,20005031.462,-9040028.26,21429745.04,112644500.273,21284304.767,111858285.734],[18,"G15",2257236.612,16513646.92,-20679408.799,23595093.109,123993823.675,23449975.134,123212967.486],[18,"G18",-24344003.54,7233078.631,7777253.059,24179698.607,127100254.101,24034383.426,126291501.373],[18,"G21",280895.629,26407519.955,-2828000.614,20614994.254,108370558.251,20470402.571,107582781.041],[18,"G30",-23036763.429,12247648.37,-4973554.076,22986195.472,120830780.766,22840568.101,120052032.677],[19,"G05",-9908169.858,22091624.814,10918877.375,21087540.155,110833811.637,20942888.879,110022016.692],[19,"G07",9014784.177,22540413.696,10774832.559,22214155.715,116771526.022,22070209.907,115975921.829],[19,"G13",-14981904.135,20020332.257,-8953348.245,21422463.33,112606234.246,21276974.787,111819766.841],[19,"G15",2183068.502,16486769.647,-20708796.163,23597559.417,124006784.896,23452388.205,123225649.767],[19,"G18",-24321807.98,7211650.461,7866088.877,24186085.634,127133818.967,24040724.31,126324823.17],[19,"G21",271496.341,26397341.996,-2922366.382,20618063.857,108386687.241,20473418.302,107598631.41],[19,"G30",-23057263.384,12246376.402,-4880826.804,22984597.383,120822382.901,22838922.281,120043384.61],[20,"G05",-9911388.01,22049340.793,11001116.231,21099235.629,110895271.024,20954536.573,110083226.91],[20,"G07",9010035.07,22581707.224,10692023.517,22202860.157,116712167.953,22058863.018,115916293.8],[20,"G13",-15013268.798,20035483.385,-8866496.803,21415240.801,112568283.044,21269705.01,111781562.819],[20,"G15",2108751.638,16459980.439,-20737787.02,23599990.986,124019559.506,23454766.491,123238145.445],[20,"G18",-24299357.327,7190021.054,7954774.084,24192540.357,127167736.386,24047132.771,126358497.537],[20,"G21",262047.883,26386826.176,-3016676.196,20621230.207,108403328.259,20476532.731,107614993.834],[20,"G30",-23077437.967,12245017.544,-4788006.08,22983043.615,120814218.303,22837321.324,120034970.038],[21,"G05",-9914649.489,22006754.294,11083144.452,21111011.844,110957156.614,20966266.375,110144863.234],[21,"G07",9005336.575,22622697.123,10609009.759,22191648.31,116653251.128,22047600.454,115857106.954],[21,"G13",-15044351.894,20050483.394,-8779475.596,21408078.836,112530649.175,21262495.196,111743676.325],[21,"G15",2034287.474,16433280.327,-20766380.816,23602386.026,124032146.683,23457108.858,123250453.704],[21,"G18",-24276652.787,7168189.607,8043306.983,24199060.99,127202006.76,24053607.284,126392524.945],[21,"G21",252548.914,26375972.863,-3110928.25,20624494.027,108420479.864,20479743.28,107631866.854],[21,"G30",-23097287.273,12243570.392,-4695093.682,22981534.688,120806289.069,22835765.253,120026790.882],[22,"G05",-9917955.571,21963866.123,11164960.466,21122869.302,111019466.023,20978075.192,110206923.304],[22,"G07",9000687.431,22663382.585,10525792.872,22180521.058,116594776.877,22036421.583,115798362.645],[22,"G13",-15075153.643,20065330.84,-8692286.29,21400978.614,112493335.163,21255346.633,111706109.683],[22,"G15",1959677.473,16406670.335,-20794577.002,23604745.078,124044545.39,23459414.919,123262573.559],[22,"G18",-24253695.57,7146155.327,8131685.879,24205649.3,127236630.607,24060150.49,126426905.788],[22,"G21",242998.094,26364782.437,-3205120.74,20627855.136,108438140.725,20483050.601,107649249.017],[22,"G30",-23116811.405,12242033.545,-4602091.387,22980071.37,120798597.279,22834253.45,120018849.142],[23,"G05",-9921307.527,21920677.093,11246562.707,21134805.693,111082196.765,20989965.494,110269404.683],[23,"G07",8996086.369,22703762.813,10442374.45,22169478.532,116536746.563,22025327.613,115740062.179],[23,"G13",-15105674.271,20080024.277,-8604930.556,21393939.337,112456343.48,21248259.041,111668865.534],[23,"G15",1884923.103,16380151.482,-20822375.04,23607068.262,124056754.862,23461685.242,123274504.203],[23,"G18",-24230486.897,7123917.426,8219909.079,24212306.191,127271608.275,24066759.502,126461640.478],[23,"G21",233394.087,26353255.289,-3299251.863,20631312.47,108456309.222,20486455.596,107667138.913],[23,"G30",-23136010.479,12240405.601,-4509000.978,22978652.59,120791144.923,22832787.9,120011146.993],[24,"G05",-9924706.623,21877188.028,11327949.613,21146823.618,111145346.577,21001934.817,110332305.011],[24,"G07",8991532.12,22743837.02,10358756.09,22158520.238,116479161.493,22014317.78,115682206.905],[24,"G13",-15135914.018,20094562.265,-8517410.064,21386962.593,112419676.658,21241233.511,111631946.267],[24,"G15",1810025.837,16353724.777,-20849774.397,23609355.563,124068774.249,23463919.318,123286244.78],[24,"G18",-24207027.992,7101475.126,8307974.895,24219029.72,127306940.186,24073436.924,126496729.444],[24,"G21",223735.557,26341391.82,-3393319.815,20634866.065,108474983.993,20489955.634,107685535.084],[24,"G30",-23154884.621,12238685.163,-4415824.236,22977281.201,120783934.064,22831368.288,120003686.426],[25,"G05",-9928154.12,21833399.761,11409119.626,21158919.298,111208912.911,21013983.942,110395621.758],[25,"G07",8987023.407,22783604.428,10274939.394,22147647.387,116422022.942,22003392.993,115624798.064],[25,"G13",-15165873.133,20108943.368,-8429726.492,21380047.626,112383337.161,21234270.261,111595354.511],[25,"G15",1734987.156,16327391.22,-20876774.548,23611606.514,124080602.674,23466117.17,123297794.399],[25,"G18",-24183320.088,7078827.657,8395881.64,24225820.456,127342626.791,24080181.58,126532173.072],[25,"G21",214021.174,26329192.442,-3487322.796,20638515.882,108494163.554,20493553.16,107704435.932],[25,"G30",-23173433.967,12236870.833,-4322562.945,22975955.04,120776966.739,22829994.932,119996469.49],[26,"G05",-9931651.278,21789313.136,11490071.191,21171094.995,111272893.332,21026111.615,110459352.569],[26,"G07",8982558.952,22823064.269,10190925.966,22136859.727,116365332.179,21992553.825,115567836.957],[26,"G13",-15195551.875,20123166.151,-8341881.518,21373194.054,112347327.457,21227370.059,111559092.587],[26,"G15",1659808.549,16301151.805,-20903374.976,23613821.167,124092239.309,23468278.778,123309152.374],[26,"G18",-24159364.426,7055974.258,8483627.631,24232679.385,127378668.367,24086994.228,126567971.733],[26,"G21",204249.608,26316657.577,-3581259.007,20642261.272,108513846.281,20497245.322,107723839.96],[26,"G30",-23191658.664,12234961.217,-4229218.89,22974676.125,120770245.018,22828667.829,119989498.243],[27,"G05",-9935199.348,21744929.006,11570802.758,21183347.917,111337285.461,21038317.395,110523494.994],[27,"G07",8978137.47,22862215.786,10106717.415,22126156.423,116309090.451,21981799.478,115511324.863],[27,"G13",-15224950.514,20137229.184,-8253876.824,21366404.245,112311650.048,21220532.994,111523163.051],[27,"G15",1584491.509,16275007.519,-20929575.173,23615998.977,124103683.355,23470403.253,123320317.725],[27,"G18",-24135162.253,7032914.176,8571211.188,24239605.158,127415065.35,24093874.192,126604125.724],[27,"G21",194419.532,26303787.658,-3675126.648,20646102.494,108534030.714,20501033.388,107743745.675],[27,"G30",-23209558.871,12232954.923,-4135793.86,22973443.995,120763770.909,22827388.526,119982774.648],[28,"G05",-9938799.58,21700248.233,11651312.781,21195678.862,111402086.729,21050601.456,110588046.459],[28,"G07",8973757.676,22901058.232,10022315.353,22115540.598,116253299.0,21971131.573,115455262.956],[28,"G13",-15254069.33,20151131.04,-8165714.095,21359679.875,112276307.36,21213759.902,111487568.288],[28,"G15",1509037.536,16248959.339,-20955374.635,23618140.265,124114934.006,23472491.784,123331289.716],[28,"G18",-24110714.821,7009646.667,8658630.633,24246598.702,127451817.997,24100821.459,126640635.487],[28,"G21",184529.622,26290583.13,-3768923.922,20650038.49,108554715.208,20504916.017,107764151.542],[28,"G30",-23227134.757,12230850.559,-4042289.643,22972259.062,120757546.413,22826157.012,119976300.764],[29,"G05",-9942453.218,21655271.691,11731599.72,21208088.256,111467294.718,21062961.931,110653004.59],[29,"G07",8969418.278,22939590.869,9937721.396,22105009.027,116197959.04,21960548.769,115399652.524],[29,"G13",-15282908.612,20164870.296,-8077395.019,21353017.773,112241301.811,21207050.351,111452310.831],[29,"G15",1433448.135,16223008.235,-20980772.87,23620243.782,124125990.44,23474542.248,123342067.579],[29,"G18",-24086023.39,6986170.993,8745884.295,24253660.465,127488926.704,24107837.689,126677501.248],[29,"G21",174578.558,26277044.445,-3862649.033,20654068.739,108575898.281,20508894.197,107785055.902],[29,"G30",-23244386.502,12228646.738,-3948708.029,22971123.071,120751573.569,22824973.137,119970078.598],[30,"G05",-9946161.502,21610000.262,11811662.037,21220573.499,111532906.918,21075400.177,110718366.851],[30,"G07",8965117.981,22977812.969,9852937.164,22094564.497,116143071.773,21950052.723,115344494.669],[30,"G13",-15311468.661,20178445.533,-7988921.287,21346421.597,112206635.904,21200405.181,111417393.071],[30,"G15",1357724.82,16197155.169,-21005769.392,23622310.604,124136851.927,23476556.206,123352650.444],[30,"G18",-24061089.229,6962486.428,8832970.5,24260790.674,127526391.731,24114920.532,126714723.409],[30,"G21",164565.021,26263172.07,-3956300.187,20658194.621,108597578.26,20512966.576,107806457.149],[30,"G30",-23261314.296,12226342.073,-3855050.811,22970034.365,120745854.357,22823836.702,119964110.111]];
+
+
+
+const LAM = G.C / 1575.42e6, BASE4 = [-1524600.574, 6191509.669, 147420.143], REF = "G21";
+const TRUE4 = [853.214, -664.857, 14.632];
+function load(epochs) {
+  const obs = {};
+  for (const r of OBS4) { if (r[0] > epochs) continue; (obs[r[0]] = obs[r[0]] || {})[r[1]] = [r.slice(2, 5), r[5], r[6], r[7], r[8]]; }
+  return obs;
+}
+function ddiff(obs, sats) {
+  const P = [], L = [];
+  for (const ep of Object.keys(obs).map(Number).sort((a, b) => a - b)) {
+    const [, Pb0, Lb0, Pr0, Lr0] = obs[ep][REF]; const p = [], l = [];
+    for (const s of sats) { const [, Pb, Lb, Pr, Lr] = obs[ep][s]; p.push((Pr - Pb) - (Pr0 - Pb0)); l.push(LAM * ((Lr - Lb) - (Lr0 - Lb0))); }
+    P.push(p); L.push(l);
+  }
+  return [P, L];
+}
+function ddRange(obs, ep, sats, rover) {
+  const x0 = obs[ep][REF][0], d0 = G.vsub(x0, rover), n0 = G.norm(d0), u0 = G.vsc(d0, 1 / n0);
+  const r0 = n0 - G.norm(G.vsub(x0, BASE4)), rng = [], der = [];
+  for (const s of sats) { const xs = obs[ep][s][0], d = G.vsub(xs, rover), n = G.norm(d);
+    rng.push(n - G.norm(G.vsub(xs, BASE4)) - r0); der.push(G.vadd(G.vsc(d, -1 / n), u0)); }
+  return [rng, der];
+}
+function floatSol(obs, sats, P, L, sp, sl) {
+  const m = sats.length, D = G.inv(G.sc(G.add(G.eye(m), G.zeros(m, m).map(r => r.map(() => 1))), 2));
+  const Wp = G.sc(D, 1 / sp ** 2), Wl = G.sc(D, 1 / sl ** 2), eps = Object.keys(obs).map(Number).sort((a, b) => a - b);
+  let x = BASE4.concat(new Array(m).fill(0)), N;
+  for (let it = 0; it < 4; it++) {
+    N = G.zeros(3 + m, 3 + m); const n = new Array(3 + m).fill(0);
+    eps.forEach((ep, i) => {
+      const [rng, der] = ddRange(obs, ep, sats, x.slice(0, 3));
+      const Ap = der.map(r => r.concat(new Array(m).fill(0))), Al = der.map((r, k) => r.concat(new Array(m).fill(0).map((_, j) => j === k ? LAM : 0)));
+      const lp = P[i].map((v, k) => v - rng[k]), ll = L[i].map((v, k) => v - rng[k] - LAM * x[3 + k]);
+      N = G.add(N, G.add(G.mul(G.mul(G.T(Ap), Wp), Ap), G.mul(G.mul(G.T(Al), Wl), Al)));
+      const a = G.mv(G.T(Ap), G.mv(Wp, lp)), b = G.mv(G.T(Al), G.mv(Wl, ll));
+      for (let j = 0; j < 3 + m; j++) n[j] += a[j] + b[j];
+    });
+    x = G.vadd(x, G.solve(N, n));
+  }
+  return [x, G.inv(N)];
+}
+function fix(a, Qa, width) {
+  const Wa = G.inv(Qa), m = a.length, base = a.map(Math.round), k = 2 * width + 1;
+  let best = [Infinity, null], second = [Infinity, null]; const idx = new Array(m).fill(0), d = new Array(m);
+  const total = k ** m;
+  for (let c = 0; c < total; c++) {
+    let t = c; for (let j = m - 1; j >= 0; j--) { idx[j] = t % k - width; t = Math.floor(t / k); }
+    for (let j = 0; j < m; j++) d[j] = base[j] + idx[j] - a[j];
+    let om = 0; for (let i = 0; i < m; i++) { let s = 0; for (let j = 0; j < m; j++) s += Wa[i][j] * d[j]; om += d[i] * s; }
+    if (om < best[0]) { second = best; best = [om, base.map((b, j) => b + idx[j])]; } else if (om < second[0]) second = [om, null];
+  }
+  return [best[1], second[0] / best[0]];
+}
+function compute1(epochs, sp, sl, width) {
+  const obs = load(epochs), sats = Object.keys(obs[1]).filter(s => s !== REF).sort();
+  const [P, L] = ddiff(obs, sats), R = G.enuAt(BASE4);
+  const [x, Q] = floatSol(obs, sats, P, L, sp, sl), m = sats.length;
+  const a = x.slice(3), Qa = G.block(Q, 3, 3, m, m), Qba = G.block(Q, 0, 3, 3, m), Qbb = G.block(Q, 0, 0, 3, 3);
+  const [z, ratio] = fix(a, Qa, width);
+  const Gm = G.mul(Qba, G.inv(Qa)), rover = G.vsub(x.slice(0, 3), G.mv(Gm, G.vsub(a, z)));
+  const Qf = G.sub(Qbb, G.mul(Gm, G.T(Qba)));
+  const rep = (rv, Qx) => { const b = G.mv(R, G.vsub(rv, BASE4)), s = G.diag(G.mul(G.mul(R, Qx), G.T(R))).map(v => Math.sqrt(v) * 1000);
+    return {b, s, len: G.norm(G.vsub(rv, BASE4)), err: G.vsub(b, TRUE4).map(v => v * 1000)}; };
+  return {sats, a, sd: G.diag(Qa).map(Math.sqrt), z, ratio, flt: rep(x.slice(0, 3), Qbb), fx: rep(rover, Qf), epochs: Object.keys(obs).length};
+}
+function compute2(sat, slip, from) {
+  const obs = load(30), sats = Object.keys(obs[1]).filter(s => s !== REF).sort(), eps = Object.keys(obs).map(Number).sort((a, b) => a - b);
+  for (const ep of eps) if (ep >= from && obs[ep][sat]) { const o = obs[ep][sat]; obs[ep][sat] = [o[0], o[1], o[2], o[3], o[4] + slip]; }
+  const [P, L] = ddiff(obs, sats); let rover = BASE4.slice();
+  for (let it = 0; it < 3; it++) {
+    const parts = eps.map(ep => ddRange(obs, ep, sats, rover)), A = [], l = [];
+    parts.forEach(([rng, der], i) => der.forEach((r, k) => { A.push(r); l.push(P[i][k] - rng[k]); }));
+    rover = G.vadd(rover, G.solve(G.mul(G.T(A), A), G.mv(G.T(A), l)));
+  }
+  const res = eps.map((ep, i) => { const rng = ddRange(obs, ep, sats, rover)[0]; return L[i].map((v, k) => (v - rng[k]) / LAM); });
+  const tri = res.slice(1).map((r, i) => r.map((v, k) => v - res[i][k]));
+  return {sats, tri};
+}
+function UI() {
+  G.tabs();
+  window.reset1 = () => { G.$("ep").value = 10; G.$("sp").value = 0.30; G.$("sl").value = 0.003; G.$("wd").value = 2; G.$("rt").value = 3; run1(); };
+  window.run1 = () => {
+    const ep = Math.max(1, Math.min(30, Math.round(G.num("ep")))), wd = Math.max(1, Math.min(3, Math.round(G.num("wd"))));
+    const R = compute1(ep, G.num("sp"), G.num("sl"), wd), thr = G.num("rt");
+    const line = (t, r) => G.table(["", "East (m)", "North (m)", "Up (m)", "Length (m)"], [[t, G.f(r.b[0], 4), G.f(r.b[1], 4), G.f(r.b[2], 4), G.f(r.len, 4)],
+      ["sd (mm)", G.f(r.s[0], 1), G.f(r.s[1], 1), G.f(r.s[2], 1), ""], ["minus true (mm)", G.f(r.err[0], 1), G.f(r.err[1], 1), G.f(r.err[2], 1), ""]]);
+    G.$("flt").innerHTML = line("Float", R.flt) + `<div class="note">Epochs used: ${R.epochs}</div>`;
+    G.$("amb").innerHTML = G.table(["Double difference", "Float", "sd", "Rounded", "Fixed"], R.sats.map((s, i) => ({cells: [s + "−" + REF, G.f(R.a[i], 3), G.f(R.sd[i], 3), Math.round(R.a[i]), R.z[i]], flag: Math.round(R.a[i]) !== R.z[i]})))
+      + `<div>Ratio of second-best to best candidate: <span class="big">${G.f(R.ratio, 1)}</span> — ${R.ratio >= thr ? '<span class="ok">accepted</span>' : '<span class="bad">below the threshold: keep the float solution</span>'}</div>`
+      + `<div class="note">Highlighted rows: the fixed integer differs from simple rounding.</div>`;
+    G.$("fix").innerHTML = line("Fixed", R.fx);
+  };
+  const sel = G.$("ss"); compute2("G13", 0, 99).sats.forEach(s => sel.add(new Option(s, s))); sel.value = "G13";
+  window.reset2 = () => { G.$("ss").value = "G13"; G.$("sn").value = 4; G.$("se").value = 18; run2(); };
+  window.run2 = () => {
+    const se = Math.round(G.num("se")), R = compute2(G.$("ss").value, G.num("sn"), se);
+    const rows = []; for (let i = Math.max(0, se - 4); i < Math.min(R.tri.length, se + 2); i++)
+      rows.push({cells: [`${i + 1}–${i + 2}`, ...R.tri[i].map(v => G.f(v, 3))], flag: R.tri[i].some(v => Math.abs(v) > 0.5)});
+    G.$("tri").innerHTML = G.table(["Epochs", ...R.sats], rows);
+    G.plot(G.$("cv2"), {xlabel: "Epoch interval", ylabel: "Triple difference (cycles)",
+      series: R.sats.map((s, k) => ({name: s, x: R.tri.map((_, i) => i + 1.5), y: R.tri.map(r => r[k]), marker: true}))});
+  };
+  window.addEventListener("resize", () => run2());
+  run1(); run2();
+}
+
+if (typeof document !== 'undefined') window.addEventListener('DOMContentLoaded', UI);
+
+</script>
+</body>
+</html>
