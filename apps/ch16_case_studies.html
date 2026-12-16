@@ -32,6 +32,9 @@ label.f select{text-align:left}
 .btns{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
 .btns button{padding:7px 14px;border-radius:7px;border:1px solid var(--acc);background:var(--acc);color:#fff;cursor:pointer;font:inherit}
 .btns button.alt{background:transparent;color:var(--acc)}
+.btns button:hover{filter:brightness(1.12)}.btns button.alt:hover{background:var(--line)}
+#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--acc);color:#fff;padding:9px 16px;border-radius:8px;font-size:14px;opacity:0;transition:opacity .3s;pointer-events:none;z-index:9}
+#toast.show{opacity:1}
 @media (prefers-color-scheme:dark){.btns button{color:#14181f}.btns button.alt{color:var(--acc)}}
 table{border-collapse:collapse;width:100%;font-size:13.5px;margin:4px 0 8px;font-variant-numeric:tabular-nums}
 th,td{padding:4px 7px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
@@ -101,11 +104,11 @@ input[type=checkbox]{width:auto}
 <div id="p4" class="pane"><div class="grid"><div>
 <div class="card"><h2>Settings</h2>
 <label class="f">Observation epoch<input id="ro" value="2026.80"></label>
-<label class="f">Datum epoch<input id="rd" value="2010.00"></label>
+<label class="f">Datum epoch (SVY21: 1995.84)<input id="rd" value="1995.84"></label>
 <label class="f">Velocity east (mm/yr)<input id="rve" value="25"></label>
 <label class="f">Velocity north (mm/yr)<input id="rvn" value="-5"></label>
-<label class="f">Geoid height N (m)<input id="rng" value="9.70"></label>
-<div class="hint">The network of Chapter 11, the RINEX file of Chapter 8 and the transformation of Chapter 9, in one chain. Velocity and geoid height are illustrative.</div>
+<label class="f">Separation N* (m), blank = SGEOID09<input id="rng" value=""></label>
+<div class="hint">The network of Chapter 11, the RINEX file of Chapter 8 and the transformation of Chapter 9 to SVY21 (ITRF93 at 1995.84), in one chain. The velocity is illustrative; heights use the SGEOID09 model unless a separation is entered.</div>
 <div class="btns"><button onclick="run4()">Run the chain</button><button class="alt" onclick="reset4()">Book example</button><button class="alt" onclick="saveRep()">Save report text</button></div></div>
 </div><div>
 <div class="card"><h2>Draft report</h2><pre id="d1o" style="white-space:pre-wrap;font-size:12.5px"></pre></div>
@@ -414,6 +417,11 @@ const ST10 = [[1.35, 103.82, 29.9, -7.5], [1.49, 103.74, 29.3, -8.1], [3.14, 101
 const W16 = (() => { const A = [], l = []; for (const s of ST10) { const r = G.xyz(s[0], s[1]), cr = [[0, r[2], -r[1]], [-r[2], 0, r[0]], [r[1], -r[0], 0]];
   A.push(...G.mul(G.toENU(s[0] * G.RAD, s[1] * G.RAD), cr).slice(0, 2)); l.push(s[2] / 1000, s[3] / 1000); } return G.solve(G.mul(G.T(A), A), G.mv(G.T(A), l)); })();
 const H14 = {T: [-1.4, -0.9, 1.4], D: -0.42, Tdot: [0.0, -0.1, 0.2], Ddot: 0.0, epoch: 2015.0};
+const H93 = {T: [-65.8, 1.9, -71.3], D: 4.47, R: [-3.36, -4.33, 0.75], Tdot: [-2.8, -0.2, -2.3], Ddot: 0.12, Rdot: [-0.11, -0.19, 0.07], epoch: 2015.0};
+function helm93(X, t) { const dt = t - H93.epoch, M = Math.PI / 180 / 3.6e6, T = H93.T.map((v, i) => (v + H93.Tdot[i] * dt) / 1000), D = (H93.D + H93.Ddot * dt) * 1e-9;
+  const [r1, r2, r3] = H93.R.map((v, i) => (v + H93.Rdot[i] * dt) * M), RX = G.mv([[0, -r3, r2], [r3, 0, -r1], [-r2, r1, 0]], X); return X.map((v, i) => v + T[i] + D * v + RX[i]); }
+function sgeoid09(E, N) { const e = (E - 4813.123) / 43462.405, n = (N - 25542.573) / 24037.684;
+  return 8.94184 + 2.08529 * e - 0.16502 * n - 0.661429 * e * e - 0.139884 * n * n + 0.232462 * e ** 6 * n; }
 function helm16(X, t, sign) { const dt = t - H14.epoch, T = H14.T.map((v, i) => sign * (v + H14.Tdot[i] * dt) / 1000), D = sign * (H14.D + H14.Ddot * dt) * 1e-9; return X.map((v, i) => v + T[i] + D * v); }
 function compute3(p) {
   const pub = (X, td) => G.vadd(helm16(X, p.tp, 1), G.vsc(G.cross(W16, X), td - p.tp)), toProj = (Xp, td) => helm16(G.vadd(Xp, G.vsc(G.cross(W16, Xp), p.tp - td)), p.tp, -1);
@@ -446,17 +454,17 @@ function compute4(p) {
     const Pc = G.mv(res.P, c), w = G.dot(Pc, res.v) / Math.sqrt(G.dot(Pc, G.mv(res.Qv, Pc))); if (Math.abs(w) > Math.abs(best[0])) best = [w, k, "ENU"[i]]; }
   const fin = G.adjust(vec, CTRL, sc), k2 = Math.sqrt(G.chi2Ppf(0.95, 2));
   const rows = fin.names.map(st => { const c = fin.col[st], X = fin.coords[st], Rr = G.enuAt(X), Q = G.sc(G.mul(G.mul(Rr, G.block(fin.Qx, c, c, 3, 3)), G.T(Rr)), 1e6);
-    const a = Math.sqrt(G.symEig(G.block(Q, 0, 0, 2, 2)).val[1]) * k2, X14 = helm16(X, p.to, 1), Xd = G.vadd(X14, G.vsc(G.mv(G.T(Rr), [p.ve / 1000, p.vn / 1000, 0]), p.td - p.to));
-    const [la, lo, h] = G.geodetic(...Xd), [E, N] = tm16(la, lo); return [st, N, E, h - p.N, a, Math.sqrt(Q[2][2]) * 1.96]; });
+    const a = Math.sqrt(G.symEig(G.block(Q, 0, 0, 2, 2)).val[1]) * k2, Xe = G.vadd(X, G.vsc(G.mv(G.T(Rr), [p.ve / 1000, p.vn / 1000, 0]), p.td - p.to)), Xd = helm93(Xe, p.td);
+    const [la, lo, h] = G.geodetic(...Xd), [E, N] = tm16(la, lo), Ns = p.N === null ? sgeoid09(E, N) : p.N; return [st, N, E, h - Ns, a, Math.sqrt(Q[2][2]) * 1.96, Ns]; });
   const L = [], say = s => L.push(s), gt = r => G.globalTest(r).map(v => G.f(v, 2));
   say("1. FIELD DATA"); const bad = chk.filter(c => !c[1]); say(`   RINEX header of CP01: ${chk.length} items, ${bad.length} to resolve`); bad.forEach(c => say("     CHECK  " + c[0]));
   say(""); say("2. MINIMAL ADJUSTMENT (REF1 held)"); say(`   ${vec.length} vectors, ${free.dof} degrees of freedom`);
   const g1 = gt(free); say(`   variance factor with formal covariances ${g1[0]} (accepted ${g1[1]} to ${g1[2]})`); say(`   covariances scaled by ${G.f(sc, 2)}`);
   const v = vec[best[1]]; say(`   largest |w| = ${G.f(Math.abs(best[0]), 2)} (${v.from}-${v.to} session ${v.session}, ${best[2]}); limit 3.29`);
   say(""); say("3. CONSTRAINED ADJUSTMENT (REF1 and REF2 held)"); const g2 = gt(fin); say(`   variance factor ${g2[0]} (accepted ${g2[1]} to ${g2[2]})`);
-  say(""); say("4. RESULTS: grid coordinates and RL in the national datum, with 95% precision"); say("   station   northing (m)   easting (m)    RL (m)   plan 95%   RL 95% (mm)");
-  rows.forEach(r => say(`   ${r[0].padEnd(6)}${G.f(r[1], 3, 14)}${G.f(r[2], 3, 14)}${G.f(r[3], 3, 10)}${G.f(r[4], 1, 10)}${G.f(r[5], 1, 12)}`));
-  say(""); say(`   ITRF2020 at ${p.to} to the datum at ${p.td}: velocity ${p.ve} E, ${p.vn} N mm/yr;`); say(`   geoid height ${p.N} m (both illustrative)`);
+  say(""); say("4. RESULTS: SVY21/Singapore TM grid coordinates and RL, with 95% precision"); say("   station   northing (m)   easting (m)    RL (m)   N* (m)   plan 95%   RL 95% (mm)");
+  rows.forEach(r => say(`   ${r[0].padEnd(6)}${G.f(r[1], 3, 14)}${G.f(r[2], 3, 14)}${G.f(r[3], 3, 10)}${G.f(r[6], 3, 9)}${G.f(r[4], 1, 10)}${G.f(r[5], 1, 12)}`));
+  say(""); say(`   ITRF2020 at ${p.to} carried to ${p.td} with an illustrative velocity of ${p.ve} E, ${p.vn} N mm/yr,`); say(`   then ITRF2020 to ITRF93 at ${p.td} (IERS parameters); RL = h - N*, ${p.N === null ? "N* from SGEOID09" : "N* = " + p.N + " m"}`);
   return L.join("\n");
 }
 function UI() {
@@ -486,8 +494,8 @@ function UI() {
       + `<div>Constrained, all four held: s₀² = <b>${G.f(r.fixed.s0sq, 2)}</b> (${r.fixed.dof} dof). sd of L: east ${G.f(r.sd[0], 1)}, north ${G.f(r.sd[1], 1)}, up ${G.f(r.sd[2], 1)} mm.</div>`;
     G.$("c3o").innerHTML = G.table(["Coordinates of L", "Latitude (°)", "Longitude (°)", "h (m)"], r.sets.map(s => [s[0], G.f(s[1] / G.RAD, 8), G.f(s[2] / G.RAD, 8), G.f(s[3], 3)]))
       + `<div>Country 2 minus country 1: east <b>${G.f(r.diff[0], 1)}</b>, north <b>${G.f(r.diff[1], 1)}</b>, up ${G.f(r.diff[2], 1)} mm. Check against the simulated truth: east ${G.f(r.err[0], 1)}, north ${G.f(r.err[1], 1)}, up ${G.f(r.err[2], 1)} mm.</div>`; };
-  window.reset4 = () => { G.$("ro").value = "2026.80"; G.$("rd").value = "2010.00"; G.$("rve").value = 25; G.$("rvn").value = -5; G.$("rng").value = "9.70"; run4(); };
-  window.run4 = () => { G.$("d1o").textContent = compute4({to: G.num("ro"), td: G.num("rd"), ve: G.num("rve"), vn: G.num("rvn"), N: G.num("rng")}); };
+  window.reset4 = () => { G.$("ro").value = "2026.80"; G.$("rd").value = "1995.84"; G.$("rve").value = 25; G.$("rvn").value = -5; G.$("rng").value = ""; run4(); };
+  window.run4 = () => { G.$("d1o").textContent = compute4({to: G.num("ro"), td: G.num("rd"), ve: G.num("rve"), vn: G.num("rvn"), N: G.$("rng").value.trim() === "" ? null : G.num("rng")}); };
   window.saveRep = () => { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([G.$("d1o").textContent], {type: "text/plain"})); a.download = "report.txt"; a.click(); };
   window.addEventListener("resize", () => { run1(); run2(); });
   run1(); run2(); run3(); run4();
@@ -496,5 +504,8 @@ function UI() {
 if (typeof document !== 'undefined') window.addEventListener('DOMContentLoaded', UI);
 
 </script>
+<div id="toast"></div>
+<script>document.addEventListener("click", function (e) { var b = e.target.closest("button"); if (!b || b.textContent.trim().indexOf("Book example") !== 0) return;
+  var t = document.getElementById("toast"); t.textContent = "Inputs restored to the worked example of the book"; t.classList.add("show"); clearTimeout(t._h); t._h = setTimeout(function () { t.classList.remove("show"); }, 2200); });</script>
 </body>
 </html>

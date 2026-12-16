@@ -32,6 +32,9 @@ label.f select{text-align:left}
 .btns{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
 .btns button{padding:7px 14px;border-radius:7px;border:1px solid var(--acc);background:var(--acc);color:#fff;cursor:pointer;font:inherit}
 .btns button.alt{background:transparent;color:var(--acc)}
+.btns button:hover{filter:brightness(1.12)}.btns button.alt:hover{background:var(--line)}
+#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--acc);color:#fff;padding:9px 16px;border-radius:8px;font-size:14px;opacity:0;transition:opacity .3s;pointer-events:none;z-index:9}
+#toast.show{opacity:1}
 @media (prefers-color-scheme:dark){.btns button{color:#14181f}.btns button.alt{color:var(--acc)}}
 table{border-collapse:collapse;width:100%;font-size:13.5px;margin:4px 0 8px;font-variant-numeric:tabular-nums}
 th,td{padding:4px 7px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
@@ -391,5 +394,8 @@ function UI() {
 if (typeof document !== 'undefined') window.addEventListener('DOMContentLoaded', UI);
 
 </script>
+<div id="toast"></div>
+<script>document.addEventListener("click", function (e) { var b = e.target.closest("button"); if (!b || b.textContent.trim().indexOf("Book example") !== 0) return;
+  var t = document.getElementById("toast"); t.textContent = "Inputs restored to the worked example of the book"; t.classList.add("show"); clearTimeout(t._h); t._h = setTimeout(function () { t.classList.remove("show"); }, 2200); });</script>
 </body>
 </html>

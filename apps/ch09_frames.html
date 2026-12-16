@@ -32,6 +32,9 @@ label.f select{text-align:left}
 .btns{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
 .btns button{padding:7px 14px;border-radius:7px;border:1px solid var(--acc);background:var(--acc);color:#fff;cursor:pointer;font:inherit}
 .btns button.alt{background:transparent;color:var(--acc)}
+.btns button:hover{filter:brightness(1.12)}.btns button.alt:hover{background:var(--line)}
+#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--acc);color:#fff;padding:9px 16px;border-radius:8px;font-size:14px;opacity:0;transition:opacity .3s;pointer-events:none;z-index:9}
+#toast.show{opacity:1}
 @media (prefers-color-scheme:dark){.btns button{color:#14181f}.btns button.alt{color:var(--acc)}}
 table{border-collapse:collapse;width:100%;font-size:13.5px;margin:4px 0 8px;font-variant-numeric:tabular-nums}
 th,td{padding:4px 7px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
@@ -56,7 +59,7 @@ input[type=checkbox]{width:auto}
 <header>
 <a href="../index.html">← All apps</a> · <span class="book">GNSS for Practising Surveyors · Chapter 9</span>
 <h1>From ITRF at Epoch to Grid Coordinates and RL</h1>
-<p>Carry a GNSS position from ITRF2020 at the epoch of observation to a static national datum: 14-parameter transformation to ITRF2014, epoch propagation with the station velocity, Transverse Mercator grid coordinates (SVY21 parameters) and reduced level from a geoid height.</p>
+<p>Carry a GNSS position from ITRF2020 at the epoch of observation to SVY21, which is aligned with ITRF93 at epoch 1995.84: epoch propagation with the station velocity, 14-parameter transformation to ITRF93 at the datum epoch, SVY21/Singapore TM grid coordinates, and reduced level from the SGEOID09 separation model.</p>
 </header>
 <main id="app">
 
@@ -66,16 +69,16 @@ input[type=checkbox]{width:auto}
 <label class="f">Y (m)<input id="y" value="6191509.669"></label>
 <label class="f">Z (m)<input id="z" value="147420.143"></label>
 <label class="f">Epoch of observation<input id="to" value="2026.80"></label>
-<label class="f">Datum epoch<input id="tr" value="2010.00"></label>
+<label class="f">Datum epoch (SVY21: 1995.84)<input id="tr" value="1995.84"></label>
 <h3>Station velocity (mm/yr)</h3>
 <label class="f">East<input id="ve" value="25.0"></label>
 <label class="f">North<input id="vn" value="-5.0"></label>
 <label class="f">Up<input id="vu" value="0.0"></label>
-<label class="f">Geoid height N (m)<input id="ng" value="9.70"></label>
-<div class="hint">Velocity and geoid height are illustrative. Use the values published by the national agency for real work.</div>
-<h3>ITRF2020 → ITRF2014 (IERS, epoch 2015.0)</h3>
+<label class="f">Separation N* (m), blank = SGEOID09<input id="ng" value=""></label>
+<div class="hint">The velocity is illustrative; use the velocity published by the national agency for real work. With the separation left blank, the app computes it from the SGEOID09 model at the grid position.</div>
+<h3>ITRF2020 → ITRF93 (IERS, epoch 2015.0)</h3>
 <div class="scroll" id="pars"></div>
-<h3>Transverse Mercator (SVY21)</h3>
+<h3>SVY21/Singapore TM</h3>
 <label class="f">Origin latitude (°)<input id="lat0" value="1.3666666667"></label>
 <label class="f">Central meridian (°)<input id="lon0" value="103.8333333333"></label>
 <label class="f">False easting (m)<input id="fe" value="28001.642"></label>
@@ -344,7 +347,9 @@ G.globalTest = (r, alpha = 0.05) => [r.s0sq, G.chi2Ppf(alpha / 2, r.dof) / r.dof
 
 
 const MAS = Math.PI / 180 / 3.6e6;
-const P2014 = {T: [-1.4, -0.9, 1.4], D: -0.42, R: [0, 0, 0], Tdot: [0.0, -0.1, 0.2], Ddot: 0.0, Rdot: [0, 0, 0], epoch: 2015.0};
+const P2014 = {T: [-65.8, 1.9, -71.3], D: 4.47, R: [-3.36, -4.33, 0.75], Tdot: [-2.8, -0.2, -2.3], Ddot: 0.12, Rdot: [-0.11, -0.19, 0.07], epoch: 2015.0};
+function sgeoid09(E, N) { const e = (E - 4813.123) / 43462.405, n = (N - 25542.573) / 24037.684;
+  return 8.94184 + 2.08529 * e - 0.16502 * n - 0.661429 * e * e - 0.139884 * n * n + 0.232462 * e ** 6 * n; }
 function helmert(X, p, t, sign = 1) {
   const dt = t - p.epoch, T = p.T.map((v, i) => sign * (v + p.Tdot[i] * dt) / 1000), D = sign * (p.D + p.Ddot * dt) * 1e-9;
   const [r1, r2, r3] = p.R.map((v, i) => sign * (v + p.Rdot[i] * dt) * MAS);
@@ -364,28 +369,31 @@ function tm(lat, lon, P) {
 }
 function compute(X, to, tr, vel, Ng, par, P) {
   const [lat, lon] = G.geodetic(...X), R = G.toENU(lat, lon);
-  const X14 = helmert(X, par, to), d1 = G.mv(R, G.vsub(X14, X)).map(v => v * 1000);
-  const v = G.mv(G.T(R), vel).map(x => x / 1000), Xr = X14.map((x, i) => x + v[i] * (tr - to)), d2 = G.mv(R, G.vsub(Xr, X14)).map(x => x * 1000);
+  // 1. epoch: carry the point in ITRF2020 from the epoch of observation to the datum epoch
+  const v = G.mv(G.T(R), vel).map(x => x / 1000), Xe = X.map((x, i) => x + v[i] * (tr - to)), d1 = G.mv(R, G.vsub(Xe, X)).map(x => x * 1000);
+  // 2. frame: ITRF2020 to ITRF93 with the parameters at the datum epoch
+  const Xr = helmert(Xe, par, tr), d2 = G.mv(R, G.vsub(Xr, Xe)).map(v => v * 1000);
   const [la, lo, h] = G.geodetic(...Xr), [E, N] = tm(la, lo, P);
-  return {d1, d2, la, lo, h, E, N, RL: h - Ng};
+  const Ns = (Ng === null || isNaN(Ng)) ? sgeoid09(E, N) : Ng;
+  return {d1, d2, la, lo, h, E, N, Ns, model: Ng === null || isNaN(Ng), RL: h - Ns};
 }
 function UI() {
   const keys = [["T", "Translation (mm)", 3], ["Tdot", "Rate (mm/yr)", 3], ["R", "Rotation (mas)", 3], ["Rdot", "Rate (mas/yr)", 3]];
   let h = "<table><thead><tr><th></th><th>X</th><th>Y</th><th>Z</th></tr></thead><tbody>";
-  keys.forEach(([k, t]) => h += `<tr><td>${t}</td>${[0, 1, 2].map(i => `<td><input id="${k}${i}" style="width:56px;text-align:right"></td>`).join("")}</tr>`);
-  h += `<tr><td>Scale (ppb) / rate</td><td><input id="D" style="width:56px;text-align:right"></td><td><input id="Ddot" style="width:56px;text-align:right"></td><td></td></tr></tbody></table>`;
+  keys.forEach(([k, t]) => h += `<tr><td>${t}</td>${[0, 1, 2].map(i => `<td><input id="${k}${i}" style="width:46px;text-align:right;font-size:12px"></td>`).join("")}</tr>`);
+  h += `<tr><td>Scale (ppb) / rate</td><td><input id="D" style="width:46px;text-align:right;font-size:12px"></td><td><input id="Ddot" style="width:46px;text-align:right;font-size:12px"></td><td></td></tr></tbody></table>`;
   G.$("pars").innerHTML = h;
   const fill = () => { keys.forEach(([k]) => [0, 1, 2].forEach(i => G.$(k + i).value = P2014[k][i])); G.$("D").value = P2014.D; G.$("Ddot").value = P2014.Ddot; };
-  window.reset = () => { [["x", -1524600.574], ["y", 6191509.669], ["z", 147420.143], ["to", "2026.80"], ["tr", "2010.00"], ["ve", 25], ["vn", -5], ["vu", 0], ["ng", 9.7],
+  window.reset = () => { [["x", -1524600.574], ["y", 6191509.669], ["z", 147420.143], ["to", "2026.80"], ["tr", "1995.84"], ["ve", 25], ["vn", -5], ["vu", 0], ["ng", ""],
     ["lat0", 1.3666666667], ["lon0", 103.8333333333], ["fe", 28001.642], ["fn", 38744.572], ["k0", 1]].forEach(([k, v]) => G.$(k).value = v); fill(); run(); };
   window.run = () => {
     const par = {epoch: 2015.0}; keys.forEach(([k]) => par[k] = [0, 1, 2].map(i => G.num(k + i))); par.D = G.num("D"); par.Ddot = G.num("Ddot");
     const P = {lat0: G.num("lat0") * G.RAD, lon0: G.num("lon0") * G.RAD, fe: G.num("fe"), fn: G.num("fn"), k0: G.num("k0")};
-    const r = compute([G.num("x"), G.num("y"), G.num("z")], G.num("to"), G.num("tr"), [G.num("ve"), G.num("vn"), G.num("vu")], G.num("ng"), par, P);
-    G.$("out").innerHTML = `<h3>1. ITRF2020 to ITRF2014 at the epoch of observation</h3><div>change: east ${G.f(r.d1[0], 1)} mm, north ${G.f(r.d1[1], 1)} mm, up ${G.f(r.d1[2], 1)} mm</div>
-      <h3>2. Epoch ${G.f(G.num("to"), 2)} to ${G.f(G.num("tr"), 2)} with the velocity of the point</h3><div>change: east ${G.f(r.d2[0], 1)} mm, north ${G.f(r.d2[1], 1)} mm, up ${G.f(r.d2[2], 1)} mm</div>
+    const r = compute([G.num("x"), G.num("y"), G.num("z")], G.num("to"), G.num("tr"), [G.num("ve"), G.num("vn"), G.num("vu")], (G.$("ng").value.trim() === "" ? null : G.num("ng")), par, P);
+    G.$("out").innerHTML = `<h3>1. Epoch ${G.f(G.num("to"), 2)} to ${G.f(G.num("tr"), 2)} in ITRF2020, with the velocity of the point</h3><div>change: east ${G.f(r.d1[0], 1)} mm, north ${G.f(r.d1[1], 1)} mm, up ${G.f(r.d1[2], 1)} mm</div>
+      <h3>2. ITRF2020 to ITRF93 at the datum epoch</h3><div>change: east ${G.f(r.d2[0], 1)} mm, north ${G.f(r.d2[1], 1)} mm, up ${G.f(r.d2[2], 1)} mm</div>
       <h3>3. Geodetic coordinates at the datum epoch</h3><div class="kv"><div>Latitude</div><div>${G.f(r.la / G.RAD, 9)}°</div><div>Longitude</div><div>${G.f(r.lo / G.RAD, 9)}°</div><div>Ellipsoidal height</div><div>${G.f(r.h, 3)} m</div></div>
-      <h3>4. Grid coordinates and reduced level</h3><div class="kv"><div>Northing</div><div class="big">${G.f(r.N, 3)} m</div><div>Easting</div><div class="big">${G.f(r.E, 3)} m</div><div>Reduced level</div><div class="big">${G.f(r.RL, 3)} m</div></div>`;
+      <h3>4. Grid coordinates and reduced level</h3><div class="kv"><div>Northing</div><div class="big">${G.f(r.N, 3)} m</div><div>Easting</div><div class="big">${G.f(r.E, 3)} m</div><div>Separation N*${r.model ? " (SGEOID09)" : ""}</div><div>${G.f(r.Ns, 3)} m</div><div>Reduced level</div><div class="big">${G.f(r.RL, 3)} m</div></div>`;
   };
   fill(); run();
 }
@@ -393,5 +401,8 @@ function UI() {
 if (typeof document !== 'undefined') window.addEventListener('DOMContentLoaded', UI);
 
 </script>
+<div id="toast"></div>
+<script>document.addEventListener("click", function (e) { var b = e.target.closest("button"); if (!b || b.textContent.trim().indexOf("Book example") !== 0) return;
+  var t = document.getElementById("toast"); t.textContent = "Inputs restored to the worked example of the book"; t.classList.add("show"); clearTimeout(t._h); t._h = setTimeout(function () { t.classList.remove("show"); }, 2200); });</script>
 </body>
 </html>
